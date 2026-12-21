@@ -1,0 +1,535 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Drinks trainer</title>
+<meta name="description" content="Look up any coffee drink as a layered cup with its ratio and steps, then practice building orders from memory.">
+<meta name="theme-color" content="#1b66c9">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Drinks">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon.png">
+<link rel="icon" href="icon.png">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Jost:wght@400;500;700&display=swap">
+<style>
+:root{color-scheme:light dark;
+  --stage:light-dark(#1b66c9,#0d2f63);--on:#fff;--tint:light-dark(#3f82da,#1f4a8a);
+  --bg:light-dark(#fff,#0b1220);--ink:light-dark(#10192b,#eef3fb);--soft:light-dark(#54607a,#a9b6cc);
+  --line:light-dark(#d5deec,#2a3850);--chip:light-dark(#eaf1fb,#18243a);--red:light-dark(#d62f22,#ff6a5c);--onred:light-dark(#fff,#2a0502)}
+*{box-sizing:border-box;min-width:0}
+html{height:100%}
+body{margin:0;min-height:100%;background:var(--bg);color:var(--ink);font:17px/1.45 Jost,Futura,"Century Gothic",sans-serif;overflow-x:clip;-webkit-text-size-adjust:100%}
+h1,h2,p{margin:0}
+h1{overflow-wrap:anywhere;font-size:36px;line-height:1.05;font-weight:700;text-wrap:balance}
+h2{font-size:22px;line-height:1.2;font-weight:700}
+button,input,select{font:inherit;color:inherit}
+button{cursor:pointer;border:0;background:none;padding:0;-webkit-tap-highlight-color:transparent;touch-action:manipulation}
+:focus-visible{outline:3px solid var(--red);outline-offset:2px}
+.stage :focus-visible{outline-color:#fff}
+.in{max-width:680px;margin:auto;padding-left:max(18px,env(safe-area-inset-left));padding-right:max(18px,env(safe-area-inset-right))}
+[hidden]{display:none!important}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+
+/* top */
+.stage{background:var(--stage);color:var(--on);padding-top:calc(env(safe-area-inset-top) + 12px);padding-bottom:22px}
+.seg{display:flex;background:var(--tint);border-radius:14px;padding:4px;gap:4px}
+.seg button{flex:1;min-height:44px;border-radius:11px;font-weight:500;padding:0 10px;white-space:nowrap}
+.seg button[aria-pressed=true]{background:#fff;color:#10192b;font-weight:700}
+
+/* drink picker */
+.pick{display:flex;align-items:flex-start;gap:8px;overflow-x:auto;scrollbar-width:none;padding:14px max(18px,calc((100vw - 644px)/2)) 6px;scroll-padding-inline:18px}
+.pick::-webkit-scrollbar{display:none}
+.pick button{flex:none;width:98px;border-radius:14px;padding:8px 4px 9px;font-size:15px;line-height:1.15;text-align:center;overflow-wrap:break-word}
+.pick button[aria-pressed=true]{background:var(--tint);font-weight:700;box-shadow:inset 0 0 0 2px #fff}
+.pick svg{display:block;height:50px;margin:0 auto 6px}
+.pick .plus{font-size:34px;line-height:50px;height:50px;margin-bottom:6px;display:block;font-weight:400}
+
+/* drink */
+.head{padding-top:14px;display:grid;gap:14px}
+.ctl{display:flex;flex-wrap:wrap;gap:10px}
+.ctl .seg{flex:1 1 118px}.ctl #sizes{flex:1.7 1 212px}.ctl .seg button{flex:1 1 auto;padding:0 6px}
+.ratio{display:flex;align-items:flex-start;gap:12px;flex-wrap:wrap}
+.ratio div{text-align:center}
+.ratio b{display:block;font-size:52px;line-height:1;font-weight:700;font-variant-numeric:lining-nums}
+.ratio i{font-style:normal;font-size:44px;line-height:1.1;opacity:.75}
+.ratio span{font-size:16px}
+.ratio .one{font-size:40px;font-weight:700;line-height:1.1}
+.words{font-size:18px;line-height:1.35;max-width:34em}
+.cup{display:block;width:100%;max-width:460px;margin:2px auto 0}
+.cup text{fill:#fff;font-family:inherit}
+.cup .pour{transform-box:fill-box;transform-origin:50% 100%;animation:pour .45s cubic-bezier(.2,.8,.3,1)}
+@keyframes pour{from{transform:scaleY(.1)}}
+
+/* sheet */
+.sheet{padding-top:24px;padding-bottom:calc(40px + env(safe-area-inset-bottom));display:grid;gap:28px}
+.sheet section{display:grid;gap:12px}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chip{min-height:44px;padding:0 16px;border-radius:22px;background:var(--chip);font-weight:500}
+.chip[aria-pressed=true]{background:var(--red);color:var(--onred);font-weight:700}
+.note{color:var(--soft);font-size:16px}
+ol{list-style:none;margin:0;padding:0;border-top:1px solid var(--line)}
+li button{display:grid;grid-template-columns:30px 1fr;gap:14px;width:100%;text-align:start;padding:14px 0;border-bottom:1px solid var(--line);align-items:start}
+li .n{width:30px;height:30px;border-radius:50%;background:var(--chip);font-weight:700;display:grid;place-items:center;font-size:16px;line-height:1}
+li strong{display:block;font-weight:700;font-size:18px;line-height:1.3}
+li small{display:block;font-size:16px;color:var(--soft);margin-top:2px}
+li [aria-pressed=true] .n{background:var(--red);color:var(--onred)}
+li [aria-pressed=true] .t{opacity:.5}
+details{border:1px solid var(--line);border-radius:14px;padding:0 16px}
+summary{min-height:50px;display:flex;align-items:center;font-weight:700;cursor:pointer;list-style:none}
+summary::-webkit-details-marker{display:none}
+summary::after{content:"+";margin-inline-start:auto;font-size:24px;font-weight:400}
+details[open] summary::after{content:"\2212"}
+.edit{display:grid;gap:10px;padding-bottom:16px}
+.row{display:flex;align-items:center;gap:10px}
+.row>span:first-child{flex:1;font-weight:500}
+.step{display:flex;align-items:center;gap:4px}
+.step button{width:44px;height:44px;border-radius:50%;background:var(--chip);font-size:24px;line-height:1}
+.step output{width:36px;text-align:center;font-weight:700;font-size:20px}
+.btn{min-height:50px;border-radius:14px;padding:0 20px;font-weight:700;background:var(--red);color:var(--onred)}
+.btn.alt{background:var(--chip);color:var(--ink)}
+.btn:disabled{opacity:.45;cursor:default}
+.btns{display:flex;gap:10px;flex-wrap:wrap}
+.btns .btn{flex:1 1 130px}
+
+/* practice */
+.ticket{background:#fff;color:#10192b;border-radius:4px;padding:18px 20px 22px;margin-top:18px;
+  -webkit-mask:conic-gradient(from -45deg at bottom,#0000,#000 1deg 89deg,#0000 90deg) bottom -1px left 0/14px 100% repeat-x;mask:conic-gradient(from -45deg at bottom,#0000,#000 1deg 89deg,#0000 90deg) bottom -1px left 0/14px 100% repeat-x}
+.ticket p{font-size:18px}
+.score{display:flex;justify-content:space-between;gap:12px;margin-top:14px;font-size:16px}
+.pair{display:grid;grid-template-columns:1fr 1fr;gap:12px;text-align:center;margin-top:16px}
+.pair svg{height:190px;max-width:100%}
+.pair b{font-size:22px;display:block;line-height:1.2}
+.res{display:grid;gap:0;border-top:1px solid var(--line)}
+.res div{display:grid;grid-template-columns:28px 1fr;gap:10px;padding:12px 0;border-bottom:1px solid var(--line)}
+.res svg{width:24px;height:24px;margin-top:1px}
+.res .no{color:var(--red)}
+.res strong{display:block}
+
+dialog{border:0;border-radius:20px;background:var(--bg);color:var(--ink);width:min(440px,calc(100vw - 32px));padding:22px}
+dialog::backdrop{background:#000a}
+dialog form{display:grid;gap:16px}
+label{display:grid;gap:6px;font-weight:500}
+input,select{min-height:48px;border:1px solid var(--line);border-radius:12px;background:var(--chip);padding:0 14px;width:100%;font-size:17px}
+.toast{position:fixed;left:16px;right:16px;bottom:calc(16px + env(safe-area-inset-bottom));max-width:440px;margin:auto;background:#10192b;color:#fff;border-radius:14px;padding:6px 8px 6px 18px;display:flex;align-items:center;justify-content:space-between;box-shadow:0 0 0 1px #fff3}
+.toast button{min-height:44px;padding:0 14px;font-weight:700}
+</style>
+</head>
+<body>
+
+<div class="stage">
+  <div class="in"><div class="seg" role="group" aria-label="Mode">
+    <button id="tab-learn" aria-pressed="true">Look up</button>
+    <button id="tab-practice" aria-pressed="false">Practice</button>
+  </div></div>
+
+  <div id="learn-top">
+    <div class="pick" id="pick" role="group" aria-label="Drink"></div>
+    <div class="in head">
+      <h1 id="name"></h1>
+      <div class="ctl">
+        <div class="seg" id="sizes" role="group" aria-label="Size"></div>
+        <div class="seg" id="temps" role="group" aria-label="Hot or iced"></div>
+      </div>
+      <div class="ratio" id="ratio"></div>
+      <p class="words" id="words"></p>
+      <div id="cup"></div>
+    </div>
+  </div>
+
+  <div id="prac-top" class="in" hidden></div>
+</div>
+
+<main>
+  <div id="learn" class="in sheet">
+    <section id="milk-sec"><h2>Milk</h2><div class="chips" id="milks"></div><p class="note" id="milk-note"></p></section>
+    <section id="add-sec"><h2>Add-ons</h2><div class="chips" id="adds"></div></section>
+    <section><h2>Steps</h2><ol id="steps"></ol><p class="note" id="tip"></p></section>
+    <section>
+      <details id="edit"><summary>Change this ratio</summary><div class="edit" id="edit-body"></div></details>
+      <div class="btns" id="own" hidden><button class="btn alt" id="own-edit">Edit drink</button><button class="btn alt" id="own-del">Remove drink</button></div>
+      <p class="note">These are standard café ratios, not your store's official recipe. If you're shown something different, change the ratio and it's saved on this phone.</p>
+    </section>
+  </div>
+  <div id="prac" class="in sheet" hidden></div>
+</main>
+
+<dialog id="dlg"><form method="dialog" id="form">
+  <h2 id="dlg-t">Add a seasonal drink</h2>
+  <label>Name<input id="f-name" required maxlength="28" autocomplete="off" placeholder="Peppermint mocha"></label>
+  <label>Made most like<select id="f-base"></select></label>
+  <label>What's different (optional)<input id="f-note" maxlength="90" autocomplete="off" placeholder="Stir peppermint into the shots"></label>
+  <p class="note">It copies that drink's ratio and steps. You can change the ratio after saving.</p>
+  <div class="btns"><button type="button" class="btn alt" id="f-no">Cancel</button><button class="btn" id="f-ok">Save</button></div>
+</form></dialog>
+<div id="toast" class="toast" role="status" hidden></div>
+
+<script>
+{
+const $=i=>document.getElementById(i);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+const load=(k,d)=>{try{return JSON.parse(localStorage.getItem('drinks.'+k))??d}catch{return d}};
+const save=(k,v)=>{try{localStorage.setItem('drinks.'+k,JSON.stringify(v))}catch{}};
+
+/* ---------- RECIPES: edit here ----------
+   keys  = what the ratio counts, in the order it is read out
+   r     = ratio for small, medium, large (null = not sold in that size)
+   shots = shots for small, medium, large
+   thin  = has a thin foam layer that isn't counted in the ratio            */
+const ONE=[1,2,3],NONE=[0,0,0],X3=a=>[a,a,a],X2=a=>[a,null,a];
+const DRINKS=[
+ {id:'espresso',n:'Espresso',counter:1,keys:['esp'],shots:ONE,r:{hot:X3([1])},
+  tip:'Serve it right away. The golden layer on top fades fast.'},
+ {id:'macchiato',n:'Macchiato',counter:1,keys:['esp'],shots:ONE,r:{hot:X3([1])},thin:1,milk:1,
+  tip:'"Macchiato" means marked: the foam is only a spoonful, not a layer of milk.'},
+ {id:'cortado',n:'Cortado',counter:1,keys:['esp','milk'],shots:ONE,r:{hot:X3([1,1])},milk:1,
+  tip:'Keep the milk smooth, with almost no foam.'},
+ {id:'cappuccino',n:'Cappuccino',keys:['esp','milk','foam'],shots:ONE,r:{hot:X3([1,1,1]),iced:X2([1,1,1])},milk:1,choc:1,extra:'stack',
+  tip:{hot:"If that doesn't fill your cup, top it up with equal milk and foam.",iced:'Foam goes on last. It sinks if it sits, so hand it over right away.'}},
+ {id:'latte',n:'Latte',keys:['esp','milk'],shots:ONE,r:{hot:[[1,4],[1,3],[1,3]],iced:[[1,3],null,[1,2]]},thin:1,milk:1,choc:1,extra:'swap',
+  tip:{hot:'Same parts as a cappuccino, but far more milk and only a thin foam.',iced:'No foam on this one. That is what separates it from an iced cappuccino.'}},
+ {id:'mocha',n:'Mocha',keys:['esp','milk'],shots:ONE,r:{hot:[[1,4],[1,3],[1,3]],iced:[[1,3],null,[1,2]]},thin:1,milk:1,hasChoc:1,extra:'swap',
+  tip:'A mocha is a latte with chocolate. Melt the chocolate into the hot shots first, or it stays stuck at the bottom.'},
+ {id:'americano',n:'Americano',keys:['esp','water'],shots:ONE,r:{hot:X3([1,2]),iced:X2([1,2])},extra:'stack',
+  tip:"If that doesn't fill your cup, top it up with water."},
+ {id:'chai',n:'Chai latte',keys:['chai','milk'],shots:NONE,r:{hot:X3([1,1]),iced:X2([1,1])},thin:1,milk:1,choc:1,extra:'add',with:{hot:[2,3,5],iced:[2,0,4]},
+  tip:'Check the carton for its own mixing directions. Most concentrates are half and half, and already sweet.'},
+ {id:'drip',n:'Drip coffee',keys:['coffee'],shots:NONE,r:{hot:X3([1]),iced:X2([1])},choc:1,extra:'add',with:{hot:[4,6,8],iced:[3,0,6]},
+  tip:{hot:'Ask if they want room for milk before you pour.',iced:'Use chilled coffee if you have it. Hot coffee melts the ice and waters it down.'}},
+];
+const MILKS={whole:['Whole','The easiest to steam. Smooth, glossy foam.'],
+ skim:['Skim','Puffs up fast and stiff, so give it less air.'],
+ oat:['Oat','Steams close to whole. Stop a little earlier. Use a clean pitcher.'],
+ almond:['Almond','Thin foam, and it can split if it gets too hot, so stop early. It is a nut: use a clean pitcher and wipe the wand.'],
+ half:['Half and half','Rich and heavy, so it barely foams. With espresso, some people call this a breve.']};
+/* ---------------------------------------- */
+
+const ING={ice:['Ice','#fff'],choc:['Chocolate','#1f0d08'],esp:['Espresso','#4a2415'],chai:['Chai','#c4824a'],coffee:['Coffee','#5c3422'],
+ water:['Water','#b9dff5'],milk:['Milk','#fbe9cc'],foam:['Foam','#ffffff'],thin:['Thin foam','#ffffff']};
+const low=k=>k==='chai'?'chai':ING[k][0].toLowerCase();
+const SZ=['Small','Medium','Large'];
+const gcd=(a,b)=>b?gcd(b,a%b):a;
+const cap=s=>s[0].toUpperCase()+s.slice(1);
+const list=a=>a.length<2?a.join(''):a.slice(0,-1).join(', ')+' and '+a.at(-1);
+const plural=(n,w)=>n+' '+w+(n===1?'':'s');
+const TIMES=['','the same','twice','three times','four times','five times','six times','seven times','eight times','nine times'];
+
+let own=load('own',[]),fix=load('fix',{});
+const drink=id=>{const o=own.find(x=>x.id===id);if(!o)return DRINKS.find(x=>x.id===id)||DRINKS[4];
+  return {...(DRINKS.find(x=>x.id===o.base)||DRINKS[4]),id:o.id,n:o.n,note:o.note,mine:1}};
+const all=()=>[...DRINKS,...own.map(o=>drink(o.id))];
+const fixKey=s=>[s.d,s.t,s.z].join('|');
+const baseRatio=(d,s)=>fix[fixKey(s)]||d.r[s.t][s.z];
+
+/* turn a choice {d,t,z,milk,choc,xs} into everything the page shows */
+function recipe(s){
+  const d=drink(s.d),iced=s.t==='iced',choc=!!(d.hasChoc||(d.choc&&s.choc)),xs=!!(d.extra&&s.xs);
+  const b=baseRatio(d,s),p={};let shots=d.shots[s.z];
+  if(d.extra==='add'&&xs){const k=d.with[s.t][s.z];p.esp=1;d.keys.forEach((x,i)=>p[x]=b[i]*k);shots=1}
+  else{const m=shots||1;d.keys.forEach((x,i)=>p[x]=b[i]*m);
+    if(xs){p.esp+=b[0];shots++;if(d.extra==='swap')p.milk=Math.max(1,p.milk-b[0])}}
+  const ks=Object.keys(p),g=ks.map(k=>p[k]).reduce(gcd);
+  ks.forEach(k=>p[k]/=g);
+  const thin=d.thin&&!iced;
+  // pour order, bottom of the cup first
+  const rest=['chai','coffee','water','milk'].filter(k=>p[k]);
+  let o;
+  if(!iced)o=[choc&&'choc',p.esp&&'esp',...rest,p.foam&&'foam',thin&&'thin'];
+  else if(choc){const first=p.esp?'esp':rest[0];o=['choc',first,'ice',...rest.filter(k=>k!==first),p.foam&&'foam']}
+  else o=['ice',...rest,p.esp&&'esp',p.foam&&'foam'];
+  const layers=o.filter(Boolean).map(k=>({k,p:p[k]||0}));
+  return {d,s,iced,choc,xs,p,ks,shots,thin,layers,title:title(d,s,choc,xs)};
+}
+function title(d,s,choc,xs){
+  let n=d.n;
+  if(!d.mine){
+    if(d.id==='latte'&&choc)n='Mocha';
+    else if(d.id==='chai'&&xs)n='Dirty chai';
+    else if(d.id==='drip'&&xs)n='Red eye';
+  }
+  return s.t==='iced'?'Iced '+(d.mine?n:n[0].toLowerCase()+n.slice(1)):n;
+}
+function words(r){
+  const {p,ks,d}=r,v=ks.map(k=>p[k]);let w;
+  if(ks.length===1)w=d.id==='drip'||p.coffee?(r.iced?'Coffee over ice':'Coffee to a finger below the rim'):r.thin?'Espresso with one spoonful of foam':'Just the espresso, nothing added';
+  else if(v.every(x=>x===v[0]))w=ks.length===2?`Half ${low(ks[0])}, half ${low(ks[1])}`:'Equal '+list(ks.map(low));
+  else if(ks.length===2&&v[0]===1&&TIMES[v[1]])w=cap(`${TIMES[v[1]]} as much ${low(ks[1])} as ${low(ks[0])}`);
+  else w=ks.map(k=>`${plural(p[k],'part')} ${low(k)}`).join(', ');
+  if(r.thin&&ks.length>1)w+=', with a thin layer of foam';
+  if(r.choc)w+=(r.thin&&ks.length>1?' and ':', with ')+'chocolate at the bottom';
+  w+='.';
+  if(r.xs&&d.extra==='swap')w+=' The extra shot takes the place of some milk.';
+  if(r.xs&&d.extra==='stack')w+=' The extra shot goes on top of the usual amounts.';
+  return w;
+}
+function steps(r){
+  const {p,s,iced,choc,shots,d}=r,mk=MILKS[s.milk][0].toLowerCase()+' milk',milk=s.milk==='half'?'half and half':mk,out=[];
+  const add=(a,b)=>out.push([a,b||'']);
+  const press=`Press your usual shot button ${shots===1?'once':shots===2?'twice':shots+' times'}`+(shots>1?', with fresh grounds each time.':'.');
+  const vs=(k,ref)=>{const a=p[k],b=p[ref];return a%b===0&&TIMES[a/b]?`${TIMES[a/b]==='the same'?'the same amount as':TIMES[a/b]+' as much as'} the ${low(ref)}`:`${plural(a,'part')} for every ${plural(b,'part')} of ${low(ref)}`};
+  const almostHot=s.milk==='oat'||s.milk==='almond'?'Stop when the pitcher feels hot, a bit before it is too hot to hold.':'Stop when the pitcher is almost too hot to hold.';
+  const wipe=()=>add('Wipe and purge the wand','Then tap and swirl the pitcher until the milk looks glossy.');
+  const note=()=>d.note&&add(d.note,'Seasonal step. Do it at whatever point your store does.');
+  if(iced){
+    if(choc){
+      add('Cover the bottom of the cup with chocolate syrup');
+      if(p.esp)add(`Pull ${plural(shots,'shot')} onto the chocolate`,press);
+      else add(`Pour in the ${p.chai?'chai concentrate':'coffee'}`);
+      add('Stir until the chocolate disappears');note();
+      add('Fill the cup with ice','About three quarters of the way up.');
+      if(p.chai&&p.esp)add('Pour in the chai concentrate',cap(vs('chai','esp'))+'.');
+      if(p.coffee&&p.esp)add('Fill with coffee','Leave a finger of space at the top.');
+      if(p.milk)add(`Pour in cold ${milk}`,cap(vs('milk',p.chai?'chai':'esp'))+'.');
+    }else{
+      add('Fill the cup with ice','About three quarters of the way up.');note();
+      if(p.chai)add('Pour in the chai concentrate',p.esp?'':'Up to about halfway.');
+      if(p.coffee)add('Fill with coffee',p.esp?'Leave room for the shot.':'Leave a finger of space at the top.');
+      if(p.water)add('Pour in cold water',cap(vs('water','esp'))+' you will add.');
+      if(p.milk)add(`Pour in cold ${milk}`,p.chai?cap(vs('milk','chai'))+'.':cap(vs('milk','esp'))+' you will add.');
+    }
+    if(p.foam){add(`Steam a little ${milk} for the foam`,'Keep the wand tip near the surface so it hisses and puffs up. You only want the foam.');wipe()}
+    if(p.esp&&!choc)add(`Pull ${plural(shots,'shot')} and pour over the top`,press);
+    if(p.foam)add('Spoon the foam on top',cap(vs('foam','esp'))+'. Hold back the hot milk.');
+    if(!p.foam)add(p.milk||p.esp?'Stir and serve':'Serve');
+    return out;
+  }
+  if(choc)add('Cover the bottom of the cup with chocolate syrup');
+  if(p.esp)add(`Pull ${plural(shots,'shot')} ${choc?'onto the chocolate':'into the cup'}`,press);
+  if(choc&&p.esp)add('Stir until the chocolate disappears');
+  note();
+  if(p.coffee){add('Pour the drip coffee','Stop a finger below the rim.');if(choc&&!p.esp)add('Stir until the chocolate disappears')}
+  if(p.water)add('Top with hot water',cap(vs('water','esp'))+'.');
+  if(p.chai){
+    add(`Pour chai concentrate and ${milk} into the pitcher`,p.milk===p.chai?'Equal amounts of each.':`${plural(p.chai,'part')} chai to ${plural(p.milk,'part')} milk.`);
+    add('Purge the wand, then steam them together','A short hiss at the surface, then sink the tip and swirl. '+almostHot);wipe();
+    if(choc&&!p.esp)add('Pour a splash into the cup and stir','Until the chocolate disappears.');
+    add(choc&&!p.esp?'Pour in the rest':'Pour into the cup','Finish with a thin layer of foam.');
+  }else if(p.milk||r.thin){
+    const lots=p.foam;
+    add(`Purge the wand, then steam cold ${milk}`,(lots?'Keep the tip near the surface so it keeps hissing, until the milk has clearly puffed up. Then sink the tip and swirl. ':d.id==='cortado'||(d.mine&&d.counter&&p.milk)?'Barely let it hiss, then sink the tip and swirl. ':'Let it hiss for a short count of three, then sink the tip and swirl. ')+almostHot);
+    wipe();
+    if(!p.milk)add('Spoon one dollop of foam on top','Just enough to mark the espresso.');
+    else if(p.foam){add('Pour the milk, holding back the foam with a spoon',cap(vs('milk','esp'))+'.');add('Spoon the foam on top',cap(vs('foam','milk'))+'.')}
+    else add('Pour the milk',cap(vs('milk','esp'))+'.'+(r.thin?' Let a thin layer of foam finish the top.':''));
+  }
+  if(d.id==='espresso'||(!p.milk&&!r.thin&&!p.coffee&&!p.water))add('Serve it right away');
+  return out;
+}
+
+/* ---------- cup drawing ---------- */
+function shape(iced,z,counter){
+  if(counter)return {h:120+z*14,top:128+z*8,bot:92+z*6,handle:1};
+  return iced?{h:[212,0,262][z],top:[138,0,154][z],bot:[108,0,118][z]}:{h:[196,226,256][z],top:[138,146,154][z],bot:[104,110,116][z]};
+}
+const CUBES=[[-.62,0,8],[.08,.02,-12],[.66,0,20],[-.3,.2,-18],[.42,.22,10],[-.68,.37,14],[.1,.42,-6],[.7,.45,-20],[-.35,.6,22],[.36,.64,-10],[-.7,.8,-8],[.02,.83,16],[.68,.84,6]];
+let uid=0;
+function cup(layers,o){
+  const c=shape(o.iced,o.z,o.counter),X=o.mini?100:148,B=292,T=B-c.h,id='c'+(++uid);
+  const half=y=>(c.bot+(c.top-c.bot)*(B-y)/c.h)/2;
+  const path=(y1,y2,e=0)=>`M${X-half(y1)+e} ${y1}L${X-half(y2)+e} ${y2}H${X+half(y2)-e}L${X+half(y1)-e} ${y1}Z`;
+  const full=o.short?.62:.92,floor=B-1,room=c.h*full-1;
+  const liq=layers.filter(l=>l.k!=='ice'),flat={choc:13,thin:o.counter?16:15};
+  const fixed=liq.reduce((a,l)=>a+(flat[l.k]||0),0),n=liq.reduce((a,l)=>a+(flat[l.k]?0:l.p),0);
+  // while building, show parts at a steady size until the cup is full
+  const unit=(room-fixed)/Math.max(n,o.min||1);
+  let y=floor,body='',marks='',labs=[];
+  liq.forEach(l=>{
+    const h=flat[l.k]||l.p*unit,y2=y-h;
+    body+=`<path d="${path(y+.4,y2)}" fill="${ING[l.k][1]}"/>`;
+    if(l.k==='foam'||l.k==='thin'){const w=half(y2);body+=[-.7,-.4,-.1,.2,.5,.76].map((q,i)=>`<circle cx="${X+q*w}" cy="${y2+2}" r="${w*.17+i%2*2}" fill="#fff"/>`).join('')
+      +(l.k==='foam'?[[-.5,.5],[.1,.35],[.5,.65],[-.15,.75],[.3,.8]].map(([q,v],i)=>`<circle cx="${X+q*w}" cy="${y2+h*v}" r="${3+i%3}" fill="none" stroke="#c9d3e2" stroke-width="1.5"/>`).join(''):'')}
+    if(l.k==='esp'&&l===liq.at(-1))body+=`<path d="${path(y2+7,y2)}" fill="#c98b4c"/>`;
+    if(l.k==='choc')marks+=`<line x1="${X-half(y2)}" x2="${X+half(y2)}" y1="${y2}" y2="${y2}" stroke="#fff" stroke-opacity=".55" stroke-width="1.5"/>`;
+    if(!flat[l.k])for(let i=1;i<l.p;i++){const m=y-i*unit;marks+=`<line x1="${X-half(m)+6}" x2="${X+half(m)-6}" y1="${m}" y2="${m}" stroke="${/esp|coffee|chai/.test(l.k)?'#fff':'#10192b'}" stroke-opacity=".45" stroke-width="1.5" stroke-dasharray="5 6"/>`}
+    labs.push({y:(y+y2)/2,at:(y+y2)/2,k:l.k,p:l.p});y=y2;
+  });
+  const hasIce=layers.some(l=>l.k==='ice');let ice='',iceY=0;
+  if(hasIce){
+    const foam=liq.at(-1)?.k==='foam';
+    iceY=foam?Math.max(T+c.h*.25,y+liq.at(-1).p*unit+2):T+c.h*.25;
+    const H=floor-iceY,sz=30;
+    ice=CUBES.map(([q,v,a])=>{const cy=iceY+sz/2+2+v*(H-sz-6)/.84,cx=X+q*(half(cy)-sz*.72);
+      return `<g transform="translate(${cx} ${cy}) rotate(${a})"><rect x="${-sz/2}" y="${-sz/2}" width="${sz}" height="${sz}" rx="7" fill="#e9f6ff" fill-opacity=".34" stroke="#fff" stroke-opacity=".85" stroke-width="1.6"/><path d="M${-sz/2+7} ${sz/2-9}V${-sz/2+8}H${sz/2-12}" fill="none" stroke="#fff" stroke-opacity=".9" stroke-width="2" stroke-linecap="round"/></g>`}).join('');
+  }
+  const wall=o.iced?`<path d="M${X-half(T)-1} ${T}L${X-half(B)} ${B-7}Q${X-half(B)+1} ${B} ${X-half(B)+8} ${B}H${X+half(B)-8}Q${X+half(B)-1} ${B} ${X+half(B)} ${B-7}L${X+half(T)+1} ${T}" fill="#fff" fill-opacity=".12" stroke="#fff" stroke-width="3.5" stroke-linejoin="round"/>`
+    :`<path d="M${X-half(T)-4} ${T}L${X-half(B)-3} ${B-9}Q${X-half(B)-1} ${B+3} ${X-half(B)+10} ${B+3}H${X+half(B)-10}Q${X+half(B)+1} ${B+3} ${X+half(B)+3} ${B-9}L${X+half(T)+4} ${T}Z" fill="#0b2a57" fill-opacity=".55" stroke="#fff" stroke-width="8" stroke-linejoin="round"/>`;
+  const rim=o.iced?`<rect x="${X-half(T)-6}" y="${T-5}" width="${2*half(T)+12}" height="8" rx="4" fill="#fff"/>`:'';
+  const handle=c.handle?`<path d="M${X-half(T+22)-6} ${T+24}q-40 -4 -36 30t44 26" fill="none" stroke="#fff" stroke-width="10" stroke-linecap="round"/>`:'';
+  const shade=`<ellipse cx="${X}" cy="${B+7}" rx="${c.bot*.66}" ry="6" fill="#000" fill-opacity=".22"/>`;
+  const shine=o.iced?`<path d="M${X-half(T+18)+11} ${T+18}L${X-half(B-60)+10} ${B-60}" stroke="#fff" stroke-opacity=".7" stroke-width="5" stroke-linecap="round"/>`:'';
+  const art=`<defs><clipPath id="${id}"><path d="${path(B-1,T-30,1)}"/></clipPath></defs>${shade}${handle}${wall}<g clip-path="url(#${id})"><g class="${o.anim?'pour':''}">${body}${marks}</g>${ice}</g>${rim}${shine}`;
+  if(o.mini)return `<svg viewBox="${c.handle?-18:14} ${T-16} ${c.handle?196:172} ${B-T+32}" aria-hidden="true">${art}</svg>`;
+  // labels to the right, spread so none overlap
+  const gap=42;labs.sort((a,b)=>a.y-b.y);
+  labs.forEach((l,i)=>{if(i&&l.y<labs[i-1].y+gap)l.y=labs[i-1].y+gap});
+  const over=labs.length?Math.max(0,labs.at(-1).y-(B-6)):0;
+  if(over){labs.at(-1).y-=over;for(let i=labs.length-2;i>=0;i--)labs[i].y=Math.min(labs[i].y,labs[i+1].y-gap)}
+  const LX=250,txt=labs.map(l=>{
+    const sub=l.k==='choc'?'covers bottom':l.k==='thin'?(o.counter?'one spoonful':'thin layer'):n===l.p&&labs.length<3&&!o.build?'':plural(l.p,'part');
+    const nm=l.k==='thin'?'Foam':ING[l.k][0];
+    return `<path d="M${X+half(l.at)-8} ${l.at}L${LX-20} ${l.y}H${LX-7}" fill="none" stroke="#fff" stroke-width="2"/><circle cx="${X+half(l.at)-8}" cy="${l.at}" r="3.5" fill="#fff" stroke="#10192b" stroke-width="1.5"/><text x="${LX}" y="${l.y+(sub?-1:6)}" font-size="18" font-weight="700">${nm}</text>${sub?`<text x="${LX}" y="${l.y+17}" font-size="16">${sub}</text>`:''}`}).join('');
+  const il=hasIce?`<line x1="60" x2="${X+half(iceY)-4}" y1="${iceY}" y2="${iceY}" stroke="#fff" stroke-width="2" stroke-dasharray="3 5"/><text x="4" y="${iceY-4}" font-size="17" font-weight="700">Ice to</text><text x="4" y="${iceY+14}" font-size="17" font-weight="700">here</text>`:'';
+  const desc=layers.map(l=>l.p?`${ING[l.k][0]} ${plural(l.p,'part')}`:ING[l.k][0]).join(', then ');
+  const top=Math.min(T-18,...labs.map(l=>l.y-20));
+  return `<svg class="cup" viewBox="0 ${top} 362 ${306-top}" role="img" aria-label="Cup from the bottom up: ${desc||'empty'}">${art}${il}${txt}</svg>`;
+}
+const cupOf=(r,o={})=>cup(r.layers,{iced:r.iced,z:r.s.z,counter:r.d.counter,short:r.d.id==='espresso',...o});
+
+/* ---------- look up ---------- */
+let S={d:'cappuccino',t:'hot',z:0,milk:'whole',choc:false,xs:false,...load('last',{})},done=new Set();
+function tidy(s){
+  const d=drink(s.d);s.d=d.id;
+  if(!d.r[s.t])s.t='hot';
+  if(d.counter&&s.z>1)s.z=1;
+  if(!d.r[s.t][s.z])s.z=2;
+  if(!MILKS[s.milk])s.milk='whole';
+  if(!d.choc)s.choc=false;
+  if(!d.extra)s.xs=false;
+  return s;
+}
+const opts=(el,arr,on,attr)=>el.innerHTML=arr.map(([v,l])=>`<button data-${attr}="${v}" class="${el.classList.contains('chips')?'chip':''}" aria-pressed="${on(v)}">${l}</button>`).join('');
+function picker(){
+  $('pick').innerHTML=all().map(d=>`<button data-d="${esc(d.id)}" aria-pressed="${d.id===S.d}">${cupOf(recipe({d:d.id,t:'hot',z:0,milk:'whole'}),{mini:1})}${esc(d.n)}</button>`).join('')+`<button id="plus"><span class="plus">+</span>Seasonal</button>`;
+}
+function draw(anim){
+  tidy(S);save('last',S);
+  const r=recipe(S),d=r.d;
+  document.querySelectorAll('#pick [data-d]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.d===S.d));
+  $('name').textContent=r.title;
+  opts($('sizes'),d.counter?[[0,'1 shot'],[1,'2 shots']]:SZ.map((n,i)=>[i,n]).filter(([i])=>d.r[S.t][i]),v=>v===S.z,'z');
+  $('temps').hidden=!d.r.iced;opts($('temps'),[['hot','Hot'],['iced','Iced']],v=>v===S.t,'t');
+  $('ratio').innerHTML=r.ks.length>1?r.ks.map(k=>`<div><b>${r.p[k]}</b><span>${low(k)}</span></div>`).join('<i>:</i>'):`<span class="one">${r.shots?plural(r.shots,'shot'):'Just coffee'}</span>`;
+  $('words').textContent=words(r)+(r.shots&&!d.counter?` Uses ${plural(r.shots,'shot')}.`:'');
+  $('cup').innerHTML=cupOf(r,{anim});
+  $('milk-sec').hidden=!d.milk;
+  opts($('milks'),Object.entries(MILKS).map(([k,v])=>[k,v[0]]),v=>v===S.milk,'milk');
+  $('milk-note').textContent=MILKS[S.milk][1];
+  const ad=[];if(d.choc)ad.push(['choc','Chocolate syrup']);if(d.extra)ad.push(['xs',d.extra==='add'?'Add a shot':'Extra shot']);
+  $('add-sec').hidden=!ad.length;opts($('adds'),ad,v=>S[v],'add');
+  $('steps').innerHTML=steps(r).map(([a,b],i)=>`<li><button data-step="${i}" aria-pressed="${done.has(i)}"><span class="n">${i+1}</span><span class="t"><strong>${esc(a)}</strong>${b?`<small>${esc(b)}</small>`:''}</span></button></li>`).join('');
+  $('tip').textContent=typeof d.tip==='object'?d.tip[S.t]:d.tip;
+  $('own').hidden=!d.mine;
+  $('edit').hidden=d.keys.length<2;
+  if(d.keys.length>1){
+    const b=baseRatio(d,S),what=(d.counter?plural(S.z+1,'shot'):SZ[S.z].toLowerCase()+' '+S.t);
+    $('edit-body').innerHTML=`<p class="note">Changes the ${what} only${S.xs?', before the added shot':''}.</p>`+d.keys.map((k,i)=>`<div class="row"><span>${ING[k][0]}</span><span class="step"><button data-ed="${i}" data-by="-1" aria-label="Less ${low(k)}" ${b[i]<2?'disabled':''}>−</button><output>${b[i]}</output><button data-ed="${i}" data-by="1" aria-label="More ${low(k)}" ${b[i]>8?'disabled':''}>+</button></span></div>`).join('')+(fix[fixKey(S)]?'<button class="btn alt" id="ed-reset">Back to standard</button>':'');
+  }
+}
+const set=o=>{Object.assign(S,o);done.clear();draw(true)};
+document.addEventListener('click',e=>{
+  const b=e.target.closest('button');if(!b)return;const x=b.dataset;
+  if(x.d){set({d:x.d,choc:false,xs:false});b.scrollIntoView({block:'nearest',inline:'center',behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'auto':'smooth'})}
+  else if(b.id==='plus')openForm();
+  else if(x.z)set({z:+x.z});
+  else if(x.t)set({t:x.t});
+  else if(x.milk){S.milk=x.milk;done.clear();draw()}
+  else if(x.add)set({[x.add]:!S[x.add]});
+  else if(x.step){const i=+x.step;done.has(i)?done.delete(i):done.add(i);b.setAttribute('aria-pressed',done.has(i))}
+  else if(x.ed){const r=[...baseRatio(drink(S.d),S)];r[+x.ed]+=+x.by;fix[fixKey(S)]=r;save('fix',fix);done.clear();draw();document.querySelector(`[data-ed="${x.ed}"][data-by="${x.by}"]`)?.focus()}
+  else if(b.id==='ed-reset'){delete fix[fixKey(S)];save('fix',fix);done.clear();draw()}
+});
+
+/* ---------- seasonal drinks ---------- */
+let editing=null;
+$('f-base').innerHTML=DRINKS.map(d=>`<option value="${d.id}">${d.n}</option>`).join('');
+function openForm(o){editing=o||null;$('dlg-t').textContent=o?'Edit drink':'Add a seasonal drink';$('f-name').value=o?.n||'';$('f-base').value=o?.base||'latte';$('f-note').value=o?.note||'';$('dlg').showModal()}
+$('f-no').onclick=()=>$('dlg').close();
+$('form').onsubmit=e=>{
+  const n=$('f-name').value.trim();if(!n){e.preventDefault();$('f-name').focus();return}
+  const v={n,base:$('f-base').value,note:$('f-note').value.trim()};let id=editing?.id;
+  if(editing){if(editing.base!==v.base)for(const k in fix)if(k.startsWith(id+'|'))delete fix[k];Object.assign(editing,v)}
+  else{id='s'+Date.now();own.push({id,...v})}
+  save('own',own);save('fix',fix);picker();set({d:id,choc:false,xs:false});
+  document.querySelector(`[data-d="${id}"]`)?.scrollIntoView({block:'nearest',inline:'center'});
+};
+$('own-edit').onclick=()=>openForm(own.find(o=>o.id===S.d));
+let tt;
+$('own-del').onclick=()=>{
+  const i=own.findIndex(o=>o.id===S.d),[o]=own.splice(i,1);save('own',own);set({d:o.base});picker();
+  const t=$('toast');t.innerHTML=`<span></span><button>Undo</button>`;t.firstChild.textContent=o.n+' removed';t.hidden=false;clearTimeout(tt);tt=setTimeout(()=>t.hidden=true,6000);
+  t.lastChild.onclick=()=>{own.splice(i,0,o);save('own',own);t.hidden=true;picker();set({d:o.id})};
+};
+
+/* ---------- practice ---------- */
+let Q=null,score=load('score',{seen:0,right:0,miss:{}});
+const mkey=s=>s.d+'|'+s.t;
+function nextOrder(){
+  const pool=[];
+  all().forEach(d=>Object.keys(d.r).forEach(t=>{const w=1+Math.min(4,score.miss[d.id+'|'+t]||0);for(let i=0;i<w;i++)pool.push([d,t])}));
+  let d,t,tries=0;do{[d,t]=pool[Math.random()*pool.length|0]}while(Q&&Q.s.d===d.id&&Q.s.t===t&&++tries<20);
+  const zs=(d.counter?[0,1]:[0,1,2]).filter(i=>d.r[t][i]),mk=Object.keys(MILKS);
+  const s={d:d.id,t,z:zs[Math.random()*zs.length|0],milk:d.milk?mk[Math.random()*mk.length|0]:'whole',choc:false,xs:!!d.extra&&Math.random()<.2};
+  Q={s,r:recipe(s),b:[],shots:0,hist:[],out:null};prac();
+}
+const ratioText=(ls)=>{const m=['esp','chai','coffee','water','milk','foam'].map(k=>ls.find(l=>l.k===k&&l.p)).filter(Boolean);if(!m.length)return 'none';const g=m.map(l=>l.p).reduce(gcd);return m.length===1?low(m[0].k)+' only':m.map(l=>l.p/g).join(':')};
+function grade(){
+  const {r,b}=Q,A=r.layers,has=(l,k)=>l.some(x=>x.k===k),out=[];
+  const miss=A.filter(l=>!has(b,l.k)).map(l=>ING[l.k][0].toLowerCase()),more=b.filter(l=>!has(A,l.k)).map(l=>ING[l.k][0].toLowerCase());
+  out.push([!miss.length&&!more.length,'Ingredients',miss.length||more.length?[miss.length&&'Missing '+list(miss),more.length&&'Not needed: '+list(more)].filter(Boolean).join('. ')+'.':cap(list(A.map(l=>ING[l.k][0].toLowerCase())))+'.']);
+  out.push([Q.shots===r.shots,'Shots',Q.shots===r.shots?(r.shots?plural(r.shots,'shot'):'None')+'.':`You had ${Q.shots}. It takes ${r.shots||'none'}.`]);
+  const ra=ratioText(A),rb=ratioText(b);
+  if(r.ks.length>1)out.push([ra===rb&&!r.ks.some(k=>!has(b,k)),'Ratio',ra===rb?words(r):`You had ${rb}. It's ${ra}. ${words(r)}`]);
+  // order: ice position and the chai or water order don't change the drink
+  const loose=r.p.chai||r.p.water||r.p.coffee,seq=l=>l.filter(x=>x.k!=='ice').map(x=>x.k).join();
+  if(!miss.length&&!more.length&&A.filter(l=>l.k!=='ice').length>1){
+    const foamLast=k=>!has(b,k)||b.filter(x=>x.k!=='ice').at(-1).k===k;
+    const ok=loose?foamLast('thin')&&foamLast('foam')&&(!r.choc||b.find(x=>x.k!=='ice').k==='choc'):seq(A)===seq(b);
+    out.push([ok,'Order',ok?'Good.':'Bottom to top: '+A.map(l=>ING[l.k][0].toLowerCase()).join(', ')+'.']);
+  }
+  return out;
+}
+function prac(){
+  const {s,r,b,out}=Q,d=r.d;
+  const worst=Object.entries(score.miss).filter(([k,v])=>v>0&&all().some(d=>k.startsWith(d.id+'|'))).sort((a,b)=>b[1]-a[1])[0];
+  const wn=worst&&(([i,t])=>title(drink(i),{t}))(worst[0].split('|'));
+  const lines=[d.milk&&(s.milk==='half'?'Half and half':MILKS[s.milk][0]+' milk'),s.xs&&(d.extra==='add'?'Add a shot':'Extra shot')].filter(Boolean);
+  const plain=(s.t==='iced'?'iced ':'')+d.n.toLowerCase();
+  $('prac-top').innerHTML=`<div class="ticket"><h1>${esc(d.counter?`${d.n}, ${plural(s.z+1,'shot')}`:SZ[s.z]+' '+(d.mine?(s.t==='iced'?'iced ':'')+d.n:plain))}</h1>${lines.length?`<p>${lines.join(', ')}</p>`:''}</div>`
+   +(out?`<div class="pair"><div>${cup(b,{iced:r.iced,z:s.z,counter:d.counter,mini:1,min:1,short:d.id==='espresso'})}<b>${ratioText(b)}</b>Yours</div><div>${cupOf(r,{mini:1})}<b>${ratioText(r.layers)}</b>Answer</div></div>`
+     :`<div style="margin-top:14px">${cup(b,{iced:r.iced,z:s.z,counter:d.counter,build:1,min:4})}</div>`)
+   +`<div class="score"><span>${score.seen?`${score.right} of ${score.seen} right`:'Build the drink from memory'}</span>${wn?`<span>Most missed: ${esc(wn)}</span>`:''}</div>`;
+  $('prac').innerHTML=out?`<section><h2>${out.every(o=>o[0])?'All correct':'Not quite'}</h2><div class="res">${out.map(([ok,t,m])=>`<div><svg class="${ok?'':'no'}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" role="img" aria-label="${ok?'Right':'Wrong'}"><path d="${ok?'M4 13l5 5L20 6':'M5 5l14 14M19 5L5 19'}"/></svg><span><strong>${t}</strong>${esc(m)}</span></div>`).join('')}</div></section>
+    <div class="btns"><button class="btn" id="q-next">Next order</button><button class="btn alt" id="q-see">See the steps</button></div>
+    ${score.seen>1?'<button class="note" id="q-zero" style="min-height:44px;text-decoration:underline">Reset my score</button>':''}`
+   :`<section><h2>Pour it in order</h2><p class="note">Bottom layer first. Tap once for each part: milk three times is 3 parts.</p>
+    <div class="chips">${Object.keys(ING).map(k=>`<button class="chip" data-put="${k}">${ING[k][0]}</button>`).join('')}</div></section>
+    <div class="row"><span>Shots to pull</span><span class="step"><button data-sh="-1" aria-label="Fewer shots">−</button><output>${Q.shots}</output><button data-sh="1" aria-label="More shots">+</button></span></div>
+    <div class="btns"><button class="btn alt" id="q-undo" ${Q.hist.length?'':'disabled'}>Undo</button><button class="btn" id="q-check">${b.length?'Check':'Show answer'}</button></div>`;
+}
+$('prac').addEventListener('click',e=>{
+  const x=e.target.closest('button');if(!x)return;const k=x.dataset.put;
+  if(k){
+    const one=k==='ice'||k==='choc'||k==='thin',l=Q.b.find(q=>q.k===k);
+    if(l&&(one||l.p>8))return;
+    Q.hist.push(JSON.stringify(Q.b));l?l.p++:Q.b.push({k,p:one?0:1});prac();document.querySelector(`[data-put="${k}"]`).focus({preventScroll:true});
+  }else if(x.dataset.sh){Q.shots=Math.min(5,Math.max(0,Q.shots+ +x.dataset.sh));prac();document.querySelector(`[data-sh="${x.dataset.sh}"]`).focus({preventScroll:true})}
+  else if(x.id==='q-undo'){Q.b=JSON.parse(Q.hist.pop());prac()}
+  else if(x.id==='q-check'){
+    Q.out=grade();const ok=Q.out.every(o=>o[0]),m=mkey(Q.s);score.seen++;if(ok)score.right++;
+    score.miss[m]=Math.max(0,(score.miss[m]||0)+(ok?-1:1));save('score',score);prac();scrollTo(0,0);
+  }
+  else if(x.id==='q-next'){nextOrder();scrollTo(0,0)}
+  else if(x.id==='q-see'){Object.assign(S,Q.s);done.clear();mode('learn');draw();document.querySelector(`[data-d="${S.d}"]`)?.scrollIntoView({block:'nearest',inline:'center'})}
+  else if(x.id==='q-zero'){score={seen:0,right:0,miss:{}};save('score',score);prac()}
+});
+
+function mode(m){
+  const p=m==='practice';
+  $('learn').hidden=$('learn-top').hidden=p;$('prac').hidden=$('prac-top').hidden=!p;
+  $('tab-learn').setAttribute('aria-pressed',!p);$('tab-practice').setAttribute('aria-pressed',p);
+  if(p)Q&&all().some(d=>d.id===Q.s.d)?prac():nextOrder();
+  scrollTo(0,0);
+}
+$('tab-learn').onclick=()=>mode('learn');
+$('tab-practice').onclick=()=>mode('practice');
+
+tidy(S);picker();draw(true);
+document.querySelector('#pick [aria-pressed=true]')?.scrollIntoView({block:'nearest',inline:'center'});
+if('serviceWorker'in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(()=>{});
+}
+</script>
+</body>
+</html>
