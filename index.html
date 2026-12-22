@@ -145,13 +145,14 @@ input,select{min-height:48px;border:1px solid var(--line);border-radius:12px;bac
 
 <main>
   <div id="learn" class="in sheet">
+    <section id="type-sec"><h2>Kind</h2><div class="chips" id="types"></div></section>
     <section id="milk-sec"><h2>Milk</h2><div class="chips" id="milks"></div><p class="note" id="milk-note"></p></section>
     <section id="add-sec"><h2>Add-ons</h2><div class="chips" id="adds"></div></section>
     <section><h2>Steps</h2><ol id="steps"></ol><p class="note" id="tip"></p></section>
     <section>
       <details id="edit"><summary>Change this ratio</summary><div class="edit" id="edit-body"></div></details>
       <div class="btns" id="own" hidden><button class="btn alt" id="own-edit">Edit drink</button><button class="btn alt" id="own-del">Remove drink</button></div>
-      <p class="note">These are standard café ratios, not your store's official recipe. If you're shown something different, change the ratio and it's saved on this phone.</p>
+      <p class="note">Ratios are worked out from the store's cup sizes and shot counts, but they're still estimates. If you're shown something different, change the ratio and it's saved on this phone.</p>
     </section>
   </div>
   <div id="prac" class="in sheet" hidden></div>
@@ -159,9 +160,9 @@ input,select{min-height:48px;border:1px solid var(--line);border-radius:12px;bac
 
 <dialog id="dlg"><form method="dialog" id="form">
   <h2 id="dlg-t">Add a seasonal drink</h2>
-  <label>Name<input id="f-name" required maxlength="28" autocomplete="off" placeholder="Peppermint mocha"></label>
+  <label>Name<input id="f-name" required maxlength="28" autocomplete="off" placeholder="Dreamy latte"></label>
   <label>Made most like<select id="f-base"></select></label>
-  <label>What's different (optional)<input id="f-note" maxlength="90" autocomplete="off" placeholder="Stir peppermint into the shots"></label>
+  <label>What's different (optional)<input id="f-note" maxlength="90" autocomplete="off" placeholder="Add the dreamy flavor before the shots"></label>
   <p class="note">It copies that drink's ratio and steps. You can change the ratio after saving.</p>
   <div class="btns"><button type="button" class="btn alt" id="f-no">Cancel</button><button class="btn" id="f-ok">Save</button></div>
 </form></dialog>
@@ -175,154 +176,202 @@ const load=(k,d)=>{try{return JSON.parse(localStorage.getItem('drinks.'+k))??d}c
 const save=(k,v)=>{try{localStorage.setItem('drinks.'+k,JSON.stringify(v))}catch{}};
 
 /* ---------- RECIPES: edit here ----------
+   Cups: hot small 10 oz, medium 16, large 20. Iced small 16, large 24.
    keys  = what the ratio counts, in the order it is read out
-   r     = ratio for small, medium, large (null = not sold in that size)
-   shots = shots for small, medium, large
-   thin  = has a thin foam layer that isn't counted in the ratio            */
+   r     = ratio per size (null = not sold in that size)
+           hot: small, medium, large   iced: small, (none), large
+           espresso and macchiato: single, double
+   shots = presses of the shot button per size
+   decaf = sizes that come in decaf (1 = yes)
+   syr   = syrups that go in the bottom of the cup
+   fl    = can take a flavor shot     extra = can take an extra shot     */
 const ONE=[1,2,3],NONE=[0,0,0],X3=a=>[a,a,a],X2=a=>[a,null,a];
+const LATTE=[[1,3],[1,3],[1,2]];
 const DRINKS=[
- {id:'espresso',n:'Espresso',counter:1,keys:['esp'],shots:ONE,r:{hot:X3([1])},
-  tip:'Serve it right away. The golden layer on top fades fast.'},
- {id:'macchiato',n:'Macchiato',counter:1,keys:['esp'],shots:ONE,r:{hot:X3([1])},thin:1,milk:1,
-  tip:'"Macchiato" means marked: the foam is only a spoonful, not a layer of milk.'},
- {id:'cortado',n:'Cortado',counter:1,keys:['esp','milk'],shots:ONE,r:{hot:X3([1,1])},milk:1,
-  tip:'Keep the milk smooth, with almost no foam.'},
- {id:'cappuccino',n:'Cappuccino',keys:['esp','milk','foam'],shots:ONE,r:{hot:X3([1,1,1]),iced:X2([1,1,1])},milk:1,choc:1,extra:'stack',
-  tip:{hot:"If that doesn't fill your cup, top it up with equal milk and foam.",iced:'Foam goes on last. It sinks if it sits, so hand it over right away.'}},
- {id:'latte',n:'Latte',keys:['esp','milk'],shots:ONE,r:{hot:[[1,4],[1,3],[1,3]],iced:[[1,3],null,[1,2]]},thin:1,milk:1,choc:1,extra:'swap',
-  tip:{hot:'Same parts as a cappuccino, but far more milk and only a thin foam.',iced:'No foam on this one. That is what separates it from an iced cappuccino.'}},
- {id:'mocha',n:'Mocha',keys:['esp','milk'],shots:ONE,r:{hot:[[1,4],[1,3],[1,3]],iced:[[1,3],null,[1,2]]},thin:1,milk:1,hasChoc:1,extra:'swap',
-  tip:'A mocha is a latte with chocolate. Melt the chocolate into the hot shots first, or it stays stuck at the bottom.'},
- {id:'americano',n:'Americano',keys:['esp','water'],shots:ONE,r:{hot:X3([1,2]),iced:X2([1,2])},extra:'stack',
-  tip:"If that doesn't fill your cup, top it up with water."},
- {id:'chai',n:'Chai latte',keys:['chai','milk'],shots:NONE,r:{hot:X3([1,1]),iced:X2([1,1])},thin:1,milk:1,choc:1,extra:'add',with:{hot:[2,3,5],iced:[2,0,4]},
-  tip:'Check the carton for its own mixing directions. Most concentrates are half and half, and already sweet.'},
- {id:'drip',n:'Drip coffee',keys:['coffee'],shots:NONE,r:{hot:X3([1]),iced:X2([1])},choc:1,extra:'add',with:{hot:[4,6,8],iced:[3,0,6]},
+ {id:'drip',n:'Coffee',keys:['coffee'],shots:NONE,r:{hot:X3([1]),iced:X2([1])},decaf:{hot:[1,1,1],iced:[1,0,1]},fl:1,extra:'add',with:{hot:[4,6,8],iced:[3,0,5]},
+  big:'Just coffee',say:{hot:'Coffee to a finger below the rim.',iced:'Coffee over ice.'},
   tip:{hot:'Ask if they want room for milk before you pour.',iced:'Use chilled coffee if you have it. Hot coffee melts the ice and waters it down.'}},
+ {id:'latte',n:'Latte',keys:['esp','milk'],shots:ONE,r:{hot:LATTE,iced:[[1,3],null,[1,1]]},decaf:{hot:[1,1,1]},thin:1,milk:1,fl:1,extra:'swap',
+  tip:{hot:'Mostly milk, with only a thin foam. More foam would make it a cappuccino.',iced:'No foam on this one. That is what separates it from an iced cappuccino.'}},
+ {id:'cappuccino',n:'Cappuccino',keys:['esp','milk','foam'],shots:ONE,r:{hot:[[1,2,2],[2,3,3],[1,1,1]],iced:[[1,2,2],null,[1,1,1]]},decaf:{hot:[1,1,1]},milk:1,fl:1,extra:'stack',
+  tip:{hot:'Milk and foam stay about equal in every size. Only the espresso share grows.',iced:'Foam goes on last. It sinks if it sits, so hand it over right away.'}},
+ {id:'mocha',n:'Mochaccino',keys:['esp','milk'],shots:ONE,r:{hot:[[1,3],[1,2],null],iced:[[1,3],null,[1,1]]},decaf:{hot:[1,1,0]},thin:1,milk:1,syr:['choc'],extra:'swap',
+  tip:{hot:'A latte with chocolate. Hot only comes in small and medium. Melt the chocolate into the hot shots first, or it stays stuck at the bottom.',iced:'Melt the chocolate into the hot shots before the ice goes in. Cold milk will not mix it.'}},
+ {id:'americano',n:'Americano',keys:['esp','water'],shots:ONE,r:{hot:[[1,3],[1,3],[1,2]]},decaf:{hot:[1,1,0]},fl:1,extra:'stack',
+  tip:'Espresso topped with hot water. Hot only, and decaf only comes in small and medium.'},
+ {id:'aulait',n:'Café au lait',keys:['coffee','milk'],shots:NONE,r:{hot:X3([1,1])},decaf:{hot:[1,1,1]},milk:1,fl:1,
+  tip:'Drip coffee with steamed milk. A latte uses espresso instead.'},
+ {id:'espresso',n:'Espresso',counter:1,keys:['esp'],shots:[1,2],r:{hot:[[1],[1]],iced:[null,[1]]},decaf:{hot:[1,1]},short:{hot:.62,iced:.38},
+  say:{hot:'Just the espresso, nothing added.',iced:'A double shot poured over ice.'},
+  tip:{hot:'Serve it right away. The golden layer on top fades fast.',iced:'Iced espresso only comes as a double, in any size cup.'}},
+ {id:'macchiato',n:'Macchiato',counter:1,keys:['esp'],shots:[1,2],r:{hot:[[1],[1]]},thin:1,milk:1,say:{hot:'Espresso with one spoonful of foam.'},
+  tip:'"Macchiato" means marked: the foam is only a spoonful, not a layer of milk.'},
+ {id:'chai',n:'Chai latte',keys:['chai','milk'],shots:NONE,r:{hot:X3([1,1]),iced:X2([1,1])},thin:1,milk:1,fl:1,extra:'add',with:{hot:[2,3,4],iced:[2,0,3]},
+  tip:'Check the carton for its own mixing directions. Most concentrates are half and half, and already sweet.'},
+ {id:'cocoa',n:'Hot chocolate',keys:['milk'],shots:NONE,r:{hot:X3([1])},thin:1,milk:1,syr:['choc'],fl:1,big:'No espresso',
+  say:{hot:'Steamed milk over chocolate syrup, with a thin layer of foam.'},
+  tip:'Stir the chocolate into a splash of hot milk first, or it sinks and stays at the bottom.'},
+ {id:'coldbrew',n:'Cold brew',keys:['brew'],shots:NONE,r:{iced:X2([1])},fl:1,big:'Just cold brew',say:{iced:'Cold brew over ice.'},
+  tip:'Cold brew steeps in cold water for hours, so it tastes smoother than iced coffee.'},
+ {id:'tea',n:'Tea',keys:['tea'],shots:NONE,r:{hot:X3([1]),iced:X2([1])},noPractice:1,big:'Just tea',decaf:{hot:[1,1,1]},nodecaf:['mint'],
+  types:{hot:[['mint','Peppermint','#b9cf8a'],['green','Green','#c7c25e'],['eb','English breakfast','#9a4a1c'],['eg','Earl Grey','#7e4220']],iced:[['black','Iced tea','#9a4a1c'],['passion','Passion','#b8235a']]},
+  say:{hot:'A tea bag in hot water.',iced:'Tea poured over ice.'},
+  tip:{hot:'Peppermint has no caffeine to begin with, so it has no decaf version.',iced:''}},
+ {id:'pistachio',n:'Pistachio latte',keys:['esp','milk'],shots:ONE,r:{hot:LATTE},thin:1,milk:1,syr:['flav'],flav:['Pistachio','#9bc26b'],extra:'swap',
+  tip:'A latte with pistachio flavor. Ask how much your store uses, and whether it gets a topping.'},
+ {id:'pistmocha',n:'Pistachio mocha latte',keys:['esp','milk'],shots:ONE,r:{hot:[[1,3],[1,2],[1,2]]},thin:1,milk:1,syr:['choc','flav'],flav:['Pistachio','#9bc26b'],extra:'swap',
+  tip:'A mochaccino with pistachio flavor. Ask how much pistachio your store uses, and whether it gets a topping.'},
+ {id:'pumpkin',n:'Pumpkin spice latte',keys:['esp','milk'],shots:ONE,r:{hot:LATTE},thin:1,milk:1,syr:['flav'],flav:['Pumpkin spice','#df7a2e'],extra:'swap',
+  tip:'A latte with pumpkin spice flavor. Ask how much your store uses, and whether it gets a topping.'},
 ];
 const MILKS={whole:['Whole','The easiest to steam. Smooth, glossy foam.'],
  skim:['Skim','Puffs up fast and stiff, so give it less air.'],
  oat:['Oat','Steams close to whole. Stop a little earlier. Use a clean pitcher.'],
  almond:['Almond','Thin foam, and it can split if it gets too hot, so stop early. It is a nut: use a clean pitcher and wipe the wand.'],
  half:['Half and half','Rich and heavy, so it barely foams. With espresso, some people call this a breve.']};
+const FLAVOR=['Flavor shot','#e3a43c'];
 /* ---------------------------------------- */
 
-const ING={ice:['Ice','#fff'],choc:['Chocolate','#1f0d08'],esp:['Espresso','#4a2415'],chai:['Chai','#c4824a'],coffee:['Coffee','#5c3422'],
- water:['Water','#b9dff5'],milk:['Milk','#fbe9cc'],foam:['Foam','#ffffff'],thin:['Thin foam','#ffffff']};
-const low=k=>k==='chai'?'chai':ING[k][0].toLowerCase();
-const SZ=['Small','Medium','Large'];
+const ING={ice:['Ice','#fff'],choc:['Chocolate','#1f0d08'],flav:['Flavor','#e3a43c'],esp:['Espresso','#4a2415'],chai:['Chai','#c4824a'],coffee:['Coffee','#5c3422'],
+ brew:['Cold brew','#3a1e12'],tea:['Tea','#9a4a1c'],water:['Water','#b9dff5'],milk:['Milk','#fbe9cc'],foam:['Foam','#ffffff'],thin:['Thin foam','#ffffff']};
+const FLAT={choc:13,flav:13};
+const low=k=>k==='brew'?'cold brew':ING[k][0].toLowerCase();
+const SZ=['Small','Medium','Large'],SD=['Single','Double'];
 const gcd=(a,b)=>b?gcd(b,a%b):a;
 const cap=s=>s[0].toUpperCase()+s.slice(1);
+const lowFirst=s=>/^(English|Earl)/.test(s)?s:s[0].toLowerCase()+s.slice(1);
 const list=a=>a.length<2?a.join(''):a.slice(0,-1).join(', ')+' and '+a.at(-1);
 const plural=(n,w)=>n+' '+w+(n===1?'':'s');
 const TIMES=['','the same','twice','three times','four times','five times','six times','seven times','eight times','nine times'];
 
 let own=load('own',[]),fix=load('fix',{});
-const drink=id=>{const o=own.find(x=>x.id===id);if(!o)return DRINKS.find(x=>x.id===id)||DRINKS[4];
-  return {...(DRINKS.find(x=>x.id===o.base)||DRINKS[4]),id:o.id,n:o.n,note:o.note,mine:1}};
+const LATTE_D=DRINKS.find(x=>x.id==='latte');
+const drink=id=>{const o=own.find(x=>x.id===id);if(!o)return DRINKS.find(x=>x.id===id)||LATTE_D;
+  return {...(DRINKS.find(x=>x.id===o.base)||LATTE_D),id:o.id,n:o.n,note:o.note,mine:1}};
 const all=()=>[...DRINKS,...own.map(o=>drink(o.id))];
 const fixKey=s=>[s.d,s.t,s.z].join('|');
 const baseRatio=(d,s)=>fix[fixKey(s)]||d.r[s.t][s.z];
+const canDecaf=(d,s)=>!!d.decaf?.[s.t]?.[s.z]&&!(d.nodecaf||[]).includes(s.ty);
+const teaType=(d,s)=>d.types&&(d.types[s.t].find(x=>x[0]===s.ty)||d.types[s.t][0]);
 
-/* turn a choice {d,t,z,milk,choc,xs} into everything the page shows */
+/* turn a choice {d,t,z,milk,xs,fl,dec,ty} into everything the page shows */
 function recipe(s){
-  const d=drink(s.d),iced=s.t==='iced',choc=!!(d.hasChoc||(d.choc&&s.choc)),xs=!!(d.extra&&s.xs);
+  const d=drink(s.d),iced=s.t==='iced',xs=!!(d.extra&&s.xs),fl=!!(d.fl&&s.fl),dec=!!(s.dec&&canDecaf(d,s)),ty=teaType(d,s);
+  const syr=[...(d.syr||[])];if(fl)syr.push('flav');
+  const flav=d.flav||FLAVOR;
   const b=baseRatio(d,s),p={};let shots=d.shots[s.z];
   if(d.extra==='add'&&xs){const k=d.with[s.t][s.z];p.esp=1;d.keys.forEach((x,i)=>p[x]=b[i]*k);shots=1}
   else{const m=shots||1;d.keys.forEach((x,i)=>p[x]=b[i]*m);
     if(xs){p.esp+=b[0];shots++;if(d.extra==='swap')p.milk=Math.max(1,p.milk-b[0])}}
   const ks=Object.keys(p),g=ks.map(k=>p[k]).reduce(gcd);
   ks.forEach(k=>p[k]/=g);
-  const thin=d.thin&&!iced;
+  const thin=!!(d.thin&&!iced);
   // pour order, bottom of the cup first
-  const rest=['chai','coffee','water','milk'].filter(k=>p[k]);
+  const rest=['chai','coffee','brew','tea','water','milk'].filter(k=>p[k]);
   let o;
-  if(!iced)o=[choc&&'choc',p.esp&&'esp',...rest,p.foam&&'foam',thin&&'thin'];
-  else if(choc){const first=p.esp?'esp':rest[0];o=['choc',first,'ice',...rest.filter(k=>k!==first),p.foam&&'foam']}
+  if(!iced)o=[...syr,p.esp&&'esp',...rest,p.foam&&'foam',thin&&'thin'];
+  else if(syr.length&&p.esp)o=[...syr,'esp','ice',...rest,p.foam&&'foam'];
+  else if(syr.length)o=[...syr,'ice',...rest];
   else o=['ice',...rest,p.esp&&'esp',p.foam&&'foam'];
-  const layers=o.filter(Boolean).map(k=>({k,p:p[k]||0}));
-  return {d,s,iced,choc,xs,p,ks,shots,thin,layers,title:title(d,s,choc,xs)};
+  const layers=o.filter(Boolean).map(k=>({k,p:p[k]||0,
+    n:k==='flav'?flav[0]:k==='tea'?(ty[0]==='black'?'Iced tea':ty[1]+(iced?' tea':'')):ING[k][0],
+    c:k==='flav'?flav[1]:k==='tea'?ty[2]:ING[k][1]}));
+  return {d,s,iced,xs,fl,dec,ty,syr,flav,p,ks,shots,thin,layers,title:title(d,{...s,dec})};
 }
-function title(d,s,choc,xs){
-  let n=d.n;
-  if(!d.mine){
-    if(d.id==='latte'&&choc)n='Mocha';
-    else if(d.id==='chai'&&xs)n='Dirty chai';
-    else if(d.id==='drip'&&xs)n='Red eye';
-  }
-  return s.t==='iced'?'Iced '+(d.mine?n:n[0].toLowerCase()+n.slice(1)):n;
+function title(d,s){
+  const ty=teaType(d,s);
+  if(ty)return s.t==='iced'?(ty[0]==='black'?'Iced tea':'Iced '+lowFirst(ty[1])+' tea'):(s.dec?'Decaf '+lowFirst(ty[1]):ty[1])+' tea';
+  let n=d.n;if(s.dec)n='Decaf '+lowFirst(n);
+  return s.t==='iced'&&d.r.hot?'Iced '+lowFirst(n):n;
 }
+const syrWord=(r,k)=>k==='choc'?'chocolate':k==='flav'?(r.d.flav?r.flav[0].toLowerCase():'the flavor shot'):'';
 function words(r){
   const {p,ks,d}=r,v=ks.map(k=>p[k]);let w;
-  if(ks.length===1)w=d.id==='drip'||p.coffee?(r.iced?'Coffee over ice':'Coffee to a finger below the rim'):r.thin?'Espresso with one spoonful of foam':'Just the espresso, nothing added';
+  if(ks.length===1)w=(d.say?.[r.s.t]||'').replace(/\.$/,'');
   else if(v.every(x=>x===v[0]))w=ks.length===2?`Half ${low(ks[0])}, half ${low(ks[1])}`:'Equal '+list(ks.map(low));
   else if(ks.length===2&&v[0]===1&&TIMES[v[1]])w=cap(`${TIMES[v[1]]} as much ${low(ks[1])} as ${low(ks[0])}`);
   else w=ks.map(k=>`${plural(p[k],'part')} ${low(k)}`).join(', ');
-  if(r.thin&&ks.length>1)w+=', with a thin layer of foam';
-  if(r.choc)w+=(r.thin&&ks.length>1?' and ':', with ')+'chocolate at the bottom';
+  const multi=ks.length>1;
+  if(r.thin&&multi)w+=', with a thin layer of foam';
+  const syr=r.syr.filter(k=>multi||k==='flav'&&!d.syr?.includes('flav')).filter(k=>multi||r.fl);
+  if(syr.length&&multi)w+=(r.thin?' and ':', with ')+list(syr.map(k=>syrWord(r,k)))+' at the bottom';
   w+='.';
+  if(!multi&&r.fl)w+=' The flavor shot goes in first.';
   if(r.xs&&d.extra==='swap')w+=' The extra shot takes the place of some milk.';
   if(r.xs&&d.extra==='stack')w+=' The extra shot goes on top of the usual amounts.';
   return w;
 }
 function steps(r){
-  const {p,s,iced,choc,shots,d}=r,mk=MILKS[s.milk][0].toLowerCase()+' milk',milk=s.milk==='half'?'half and half':mk,out=[];
-  const add=(a,b)=>out.push([a,b||'']);
-  const press=`Press your usual shot button ${shots===1?'once':shots===2?'twice':shots+' times'}`+(shots>1?', with fresh grounds each time.':'.');
+  const {p,s,iced,shots,d,syr}=r,out=[],add=(a,b)=>out.push([a,b||'']);
+  const milk=s.milk==='half'?'half and half':MILKS[s.milk][0].toLowerCase()+' milk',dk=r.dec?'decaf ':'';
+  const press=(shots===1?'Press your usual shot button once':`Press your usual shot button ${shots===2?'twice':shots+' times'}, with fresh grounds each time`)+(r.dec?'. Use decaf grounds.':'.');
+  const pull=where=>add(`Pull ${plural(shots,dk+'shot')} ${where}`,press);
   const vs=(k,ref)=>{const a=p[k],b=p[ref];return a%b===0&&TIMES[a/b]?`${TIMES[a/b]==='the same'?'the same amount as':TIMES[a/b]+' as much as'} the ${low(ref)}`:`${plural(a,'part')} for every ${plural(b,'part')} of ${low(ref)}`};
+  const ref=p.esp?'esp':p.chai?'chai':p.coffee?'coffee':null;
   const almostHot=s.milk==='oat'||s.milk==='almond'?'Stop when the pitcher feels hot, a bit before it is too hot to hold.':'Stop when the pitcher is almost too hot to hold.';
   const wipe=()=>add('Wipe and purge the wand','Then tap and swirl the pitcher until the milk looks glossy.');
   const note=()=>d.note&&add(d.note,'Seasonal step. Do it at whatever point your store does.');
+  const syrName=k=>k==='choc'?'chocolate syrup':r.d.flav?'the '+r.flav[0].toLowerCase()+' flavor':'the flavor shot';
+  const addSyr=()=>syr.length&&add(syr.length===1&&syr[0]==='choc'?'Cover the bottom of the cup with chocolate syrup':`Add ${list(syr.map(syrName))} to the bottom of the cup`,
+    r.d.flav?'Ask how much your store uses.':r.fl?'One shot of whichever flavor they ordered.':'');
+  const onto=()=>syr.length===1&&syr[0]==='choc'?'onto the chocolate':'onto it';
+  const stir=()=>add(syr.length===1&&syr[0]==='choc'?'Stir until the chocolate disappears':'Stir until it is all mixed in');
+  const ice=()=>add('Fill the cup with ice','About three quarters of the way up.');
+  if(r.ty&&iced){ice();add(`Pour the ${r.ty[0]==='black'?'iced tea':'passion tea'}`,'Leave a finger of space at the top.');add('Serve');return out}
+  if(r.ty){add(`Put a ${dk}${lowFirst(r.ty[1])} tea bag in the cup`);add('Fill with hot water','Leave a finger of room at the top.');return out}
   if(iced){
-    if(choc){
-      add('Cover the bottom of the cup with chocolate syrup');
-      if(p.esp)add(`Pull ${plural(shots,'shot')} onto the chocolate`,press);
-      else add(`Pour in the ${p.chai?'chai concentrate':'coffee'}`);
-      add('Stir until the chocolate disappears');note();
-      add('Fill the cup with ice','About three quarters of the way up.');
-      if(p.chai&&p.esp)add('Pour in the chai concentrate',cap(vs('chai','esp'))+'.');
-      if(p.coffee&&p.esp)add('Fill with coffee','Leave a finger of space at the top.');
+    if(d.counter){add('Fill a cup with ice');pull('and pour them over the ice');return out}
+    if(syr.length&&p.esp){
+      addSyr();pull(onto());stir();note();ice();
+      if(p.chai)add('Pour in the chai concentrate',cap(vs('chai','esp'))+'.');
+      if(p.coffee)add(`Fill with ${dk}coffee`,'Leave a finger of space at the top.');
       if(p.milk)add(`Pour in cold ${milk}`,cap(vs('milk',p.chai?'chai':'esp'))+'.');
     }else{
-      add('Fill the cup with ice','About three quarters of the way up.');note();
-      if(p.chai)add('Pour in the chai concentrate',p.esp?'':'Up to about halfway.');
-      if(p.coffee)add('Fill with coffee',p.esp?'Leave room for the shot.':'Leave a finger of space at the top.');
-      if(p.water)add('Pour in cold water',cap(vs('water','esp'))+' you will add.');
+      if(syr.length)addSyr();
+      ice();note();
+      if(p.chai)add('Pour in the chai concentrate',p.esp?cap(vs('chai','esp'))+' you will add.':'Up to about halfway.');
+      if(p.coffee)add(`Fill with ${dk}coffee`,p.esp?'Leave room for the shot.':'Leave a finger of space at the top.');
+      if(p.brew)add('Fill with cold brew','Leave a finger of space at the top.');
       if(p.milk)add(`Pour in cold ${milk}`,p.chai?cap(vs('milk','chai'))+'.':cap(vs('milk','esp'))+' you will add.');
     }
     if(p.foam){add(`Steam a little ${milk} for the foam`,'Keep the wand tip near the surface so it hisses and puffs up. You only want the foam.');wipe()}
-    if(p.esp&&!choc)add(`Pull ${plural(shots,'shot')} and pour over the top`,press);
+    if(p.esp&&!syr.length)pull('and pour over the top');
     if(p.foam)add('Spoon the foam on top',cap(vs('foam','esp'))+'. Hold back the hot milk.');
-    if(!p.foam)add(p.milk||p.esp?'Stir and serve':'Serve');
+    else add(r.ks.length>1||syr.length?'Stir and serve':'Serve');
     return out;
   }
-  if(choc)add('Cover the bottom of the cup with chocolate syrup');
-  if(p.esp)add(`Pull ${plural(shots,'shot')} ${choc?'onto the chocolate':'into the cup'}`,press);
-  if(choc&&p.esp)add('Stir until the chocolate disappears');
+  addSyr();
+  if(p.esp)pull(syr.length?onto():'into the cup');
+  if(syr.length&&p.esp)stir();
   note();
-  if(p.coffee){add('Pour the drip coffee','Stop a finger below the rim.');if(choc&&!p.esp)add('Stir until the chocolate disappears')}
+  if(p.coffee){
+    if(p.milk)add(p.coffee===p.milk?`Fill the cup halfway with ${dk}coffee`:`Pour the ${dk}coffee`,p.coffee===p.milk?'':`${plural(p.coffee,'part')} coffee to ${plural(p.milk,'part')} milk.`);
+    else add(`Pour the ${dk}coffee`,'Stop a finger below the rim.');
+    if(syr.length&&!p.esp)stir();
+  }
   if(p.water)add('Top with hot water',cap(vs('water','esp'))+'.');
   if(p.chai){
     add(`Pour chai concentrate and ${milk} into the pitcher`,p.milk===p.chai?'Equal amounts of each.':`${plural(p.chai,'part')} chai to ${plural(p.milk,'part')} milk.`);
     add('Purge the wand, then steam them together','A short hiss at the surface, then sink the tip and swirl. '+almostHot);wipe();
-    if(choc&&!p.esp)add('Pour a splash into the cup and stir','Until the chocolate disappears.');
-    add(choc&&!p.esp?'Pour in the rest':'Pour into the cup','Finish with a thin layer of foam.');
+    if(syr.length&&!p.esp)add('Pour a splash into the cup and stir','Until it is all mixed in.');
+    add(syr.length&&!p.esp?'Pour in the rest':'Pour into the cup','Finish with a thin layer of foam.');
   }else if(p.milk||r.thin){
-    const lots=p.foam;
-    add(`Purge the wand, then steam cold ${milk}`,(lots?'Keep the tip near the surface so it keeps hissing, until the milk has clearly puffed up. Then sink the tip and swirl. ':d.id==='cortado'||(d.mine&&d.counter&&p.milk)?'Barely let it hiss, then sink the tip and swirl. ':'Let it hiss for a short count of three, then sink the tip and swirl. ')+almostHot);
-    wipe();
+    const how=p.foam?'Keep the tip near the surface so it keeps hissing, until the milk has clearly puffed up. Then sink the tip and swirl. ':r.thin?'Let it hiss for a short count of three, then sink the tip and swirl. ':'Barely let it hiss, then sink the tip and swirl. ';
+    add(`Purge the wand, then steam cold ${milk}`,how+almostHot);wipe();
     if(!p.milk)add('Spoon one dollop of foam on top','Just enough to mark the espresso.');
     else if(p.foam){add('Pour the milk, holding back the foam with a spoon',cap(vs('milk','esp'))+'.');add('Spoon the foam on top',cap(vs('foam','milk'))+'.')}
-    else add('Pour the milk',cap(vs('milk','esp'))+'.'+(r.thin?' Let a thin layer of foam finish the top.':''));
+    else if(!ref){add('Pour a splash into the cup and stir',syr.length===1?'Until the chocolate disappears.':'Until it is all mixed in.');add('Pour in the rest','Leave a finger of room. Let a thin layer of foam finish the top.')}
+    else add('Pour the milk',cap(vs('milk',ref))+'.'+(r.thin?' Let a thin layer of foam finish the top.':''));
   }
-  if(d.id==='espresso'||(!p.milk&&!r.thin&&!p.coffee&&!p.water))add('Serve it right away');
+  if(p.esp&&!p.milk&&!r.thin&&!p.coffee&&!p.water)add('Serve it right away');
   return out;
 }
 
 /* ---------- cup drawing ---------- */
 function shape(iced,z,counter){
-  if(counter)return {h:120+z*14,top:128+z*8,bot:92+z*6,handle:1};
-  return iced?{h:[212,0,262][z],top:[138,0,154][z],bot:[108,0,118][z]}:{h:[196,226,256][z],top:[138,146,154][z],bot:[104,110,116][z]};
+  if(counter&&!iced)return {h:120+z*14,top:128+z*8,bot:92+z*6,handle:1};
+  if(iced){const i=z===2?1:0;return {h:[228,278][i],top:[146,162][i],bot:[110,122][i]}}
+  return {h:[192,228,256][z],top:[136,146,154][z],bot:[102,110,116][z]};
 }
 const CUBES=[[-.62,0,8],[.08,.02,-12],[.66,0,20],[-.3,.2,-18],[.42,.22,10],[-.68,.37,14],[.1,.42,-6],[.7,.45,-20],[-.35,.6,22],[.36,.64,-10],[-.7,.8,-8],[.02,.83,16],[.68,.84,6]];
 let uid=0;
@@ -330,21 +379,22 @@ function cup(layers,o){
   const c=shape(o.iced,o.z,o.counter),X=o.mini?100:148,B=292,T=B-c.h,id='c'+(++uid);
   const half=y=>(c.bot+(c.top-c.bot)*(B-y)/c.h)/2;
   const path=(y1,y2,e=0)=>`M${X-half(y1)+e} ${y1}L${X-half(y2)+e} ${y2}H${X+half(y2)-e}L${X+half(y1)-e} ${y1}Z`;
-  const full=o.short?.62:.92,floor=B-1,room=c.h*full-1;
-  const liq=layers.filter(l=>l.k!=='ice'),flat={choc:13,thin:o.counter?16:15};
+  const full=o.short||.92,floor=B-1,room=c.h*full-1;
+  const nm=l=>l.n||ING[l.k][0],col=l=>l.c||ING[l.k][1];
+  const liq=layers.filter(l=>l.k!=='ice'),flat={...FLAT,thin:o.counter?16:15};
   const fixed=liq.reduce((a,l)=>a+(flat[l.k]||0),0),n=liq.reduce((a,l)=>a+(flat[l.k]?0:l.p),0);
   // while building, show parts at a steady size until the cup is full
   const unit=(room-fixed)/Math.max(n,o.min||1);
   let y=floor,body='',marks='',labs=[];
   liq.forEach(l=>{
     const h=flat[l.k]||l.p*unit,y2=y-h;
-    body+=`<path d="${path(y+.4,y2)}" fill="${ING[l.k][1]}"/>`;
+    body+=`<path d="${path(y+.4,y2)}" fill="${col(l)}"/>`;
     if(l.k==='foam'||l.k==='thin'){const w=half(y2);body+=[-.7,-.4,-.1,.2,.5,.76].map((q,i)=>`<circle cx="${X+q*w}" cy="${y2+2}" r="${w*.17+i%2*2}" fill="#fff"/>`).join('')
       +(l.k==='foam'?[[-.5,.5],[.1,.35],[.5,.65],[-.15,.75],[.3,.8]].map(([q,v],i)=>`<circle cx="${X+q*w}" cy="${y2+h*v}" r="${3+i%3}" fill="none" stroke="#c9d3e2" stroke-width="1.5"/>`).join(''):'')}
     if(l.k==='esp'&&l===liq.at(-1))body+=`<path d="${path(y2+7,y2)}" fill="#c98b4c"/>`;
-    if(l.k==='choc')marks+=`<line x1="${X-half(y2)}" x2="${X+half(y2)}" y1="${y2}" y2="${y2}" stroke="#fff" stroke-opacity=".55" stroke-width="1.5"/>`;
-    if(!flat[l.k])for(let i=1;i<l.p;i++){const m=y-i*unit;marks+=`<line x1="${X-half(m)+6}" x2="${X+half(m)-6}" y1="${m}" y2="${m}" stroke="${/esp|coffee|chai/.test(l.k)?'#fff':'#10192b'}" stroke-opacity=".45" stroke-width="1.5" stroke-dasharray="5 6"/>`}
-    labs.push({y:(y+y2)/2,at:(y+y2)/2,k:l.k,p:l.p});y=y2;
+    if(flat[l.k]&&l.k!=='thin')marks+=`<line x1="${X-half(y2)}" x2="${X+half(y2)}" y1="${y2}" y2="${y2}" stroke="#fff" stroke-opacity=".55" stroke-width="1.5"/>`;
+    if(!flat[l.k])for(let i=1;i<l.p;i++){const m=y-i*unit;marks+=`<line x1="${X-half(m)+6}" x2="${X+half(m)-6}" y1="${m}" y2="${m}" stroke="${/esp|coffee|chai|brew|tea/.test(l.k)?'#fff':'#10192b'}" stroke-opacity=".45" stroke-width="1.5" stroke-dasharray="5 6"/>`}
+    labs.push({y:(y+y2)/2,at:(y+y2)/2,k:l.k,p:l.p,n:nm(l)});y=y2;
   });
   const hasIce=layers.some(l=>l.k==='ice');let ice='',iceY=0;
   if(hasIce){
@@ -368,63 +418,71 @@ function cup(layers,o){
   const over=labs.length?Math.max(0,labs.at(-1).y-(B-6)):0;
   if(over){labs.at(-1).y-=over;for(let i=labs.length-2;i>=0;i--)labs[i].y=Math.min(labs[i].y,labs[i+1].y-gap)}
   const LX=250,txt=labs.map(l=>{
-    const sub=l.k==='choc'?'covers bottom':l.k==='thin'?(o.counter?'one spoonful':'thin layer'):n===l.p&&labs.length<3&&!o.build?'':plural(l.p,'part');
-    const nm=l.k==='thin'?'Foam':ING[l.k][0];
-    return `<path d="M${X+half(l.at)-8} ${l.at}L${LX-20} ${l.y}H${LX-7}" fill="none" stroke="#fff" stroke-width="2"/><circle cx="${X+half(l.at)-8}" cy="${l.at}" r="3.5" fill="#fff" stroke="#10192b" stroke-width="1.5"/><text x="${LX}" y="${l.y+(sub?-1:6)}" font-size="18" font-weight="700">${nm}</text>${sub?`<text x="${LX}" y="${l.y+17}" font-size="16">${sub}</text>`:''}`}).join('');
+    const sub=flat[l.k]&&l.k!=='thin'?'at the bottom':l.k==='thin'?(o.counter?'one spoonful':'thin layer'):n===l.p&&labs.length<3&&!o.build?'':plural(l.p,'part');
+    const name=l.k==='thin'?'Foam':l.n;
+    return `<path d="M${X+half(l.at)-8} ${l.at}L${LX-20} ${l.y}H${LX-7}" fill="none" stroke="#fff" stroke-width="2"/><circle cx="${X+half(l.at)-8}" cy="${l.at}" r="3.5" fill="#fff" stroke="#10192b" stroke-width="1.5"/><text x="${LX}" y="${l.y+(sub?-1:6)}" font-size="18" font-weight="700">${esc(name)}</text>${sub?`<text x="${LX}" y="${l.y+17}" font-size="16">${sub}</text>`:''}`}).join('');
   const il=hasIce?`<line x1="60" x2="${X+half(iceY)-4}" y1="${iceY}" y2="${iceY}" stroke="#fff" stroke-width="2" stroke-dasharray="3 5"/><text x="4" y="${iceY-4}" font-size="17" font-weight="700">Ice to</text><text x="4" y="${iceY+14}" font-size="17" font-weight="700">here</text>`:'';
-  const desc=layers.map(l=>l.p?`${ING[l.k][0]} ${plural(l.p,'part')}`:ING[l.k][0]).join(', then ');
+  const desc=layers.map(l=>l.p?`${nm(l)} ${plural(l.p,'part')}`:nm(l)).join(', then ');
   const top=Math.min(T-18,...labs.map(l=>l.y-20));
-  return `<svg class="cup" viewBox="0 ${top} 362 ${306-top}" role="img" aria-label="Cup from the bottom up: ${desc||'empty'}">${art}${il}${txt}</svg>`;
+  return `<svg class="cup" viewBox="0 ${top} 362 ${306-top}" role="img" aria-label="Cup from the bottom up: ${esc(desc||'empty')}">${art}${il}${txt}</svg>`;
 }
-const cupOf=(r,o={})=>cup(r.layers,{iced:r.iced,z:r.s.z,counter:r.d.counter,short:r.d.id==='espresso',...o});
+const cupOf=(r,o={})=>cup(r.layers,{iced:r.iced,z:r.s.z,counter:r.d.counter,short:r.d.short?.[r.s.t],...o});
 
 /* ---------- look up ---------- */
-let S={d:'cappuccino',t:'hot',z:0,milk:'whole',choc:false,xs:false,...load('last',{})},done=new Set();
+let S={d:'latte',t:'hot',z:0,milk:'whole',xs:false,fl:false,dec:false,ty:'',...load('last',{})},done=new Set();
 function tidy(s){
   const d=drink(s.d);s.d=d.id;
-  if(!d.r[s.t])s.t='hot';
-  if(d.counter&&s.z>1)s.z=1;
-  if(!d.r[s.t][s.z])s.z=2;
+  if(!d.r[s.t])s.t=Object.keys(d.r)[0];
+  const ok=i=>!!d.r[s.t][i];
+  if(!ok(s.z))s.z=[s.z===1?2:s.z,1,2,0].find(ok);
   if(!MILKS[s.milk])s.milk='whole';
-  if(!d.choc)s.choc=false;
+  if(d.types&&!d.types[s.t].some(x=>x[0]===s.ty))s.ty=d.types[s.t][0][0];
+  if(!d.fl)s.fl=false;
   if(!d.extra)s.xs=false;
+  if(!canDecaf(d,s))s.dec=false;
+  delete s.choc;
   return s;
 }
-const opts=(el,arr,on,attr)=>el.innerHTML=arr.map(([v,l])=>`<button data-${attr}="${v}" class="${el.classList.contains('chips')?'chip':''}" aria-pressed="${on(v)}">${l}</button>`).join('');
+const opts=(el,arr,on,attr)=>el.innerHTML=arr.map(([v,l])=>`<button data-${attr}="${v}" class="${el.classList.contains('chips')?'chip':''}" aria-pressed="${on(v)}">${esc(l)}</button>`).join('');
 function picker(){
-  $('pick').innerHTML=all().map(d=>`<button data-d="${esc(d.id)}" aria-pressed="${d.id===S.d}">${cupOf(recipe({d:d.id,t:'hot',z:0,milk:'whole'}),{mini:1})}${esc(d.n)}</button>`).join('')+`<button id="plus"><span class="plus">+</span>Seasonal</button>`;
+  $('pick').innerHTML=all().map(d=>{const t=d.r.hot?'hot':'iced';return `<button data-d="${esc(d.id)}" aria-pressed="${d.id===S.d}">${cupOf(recipe(tidy({d:d.id,t,z:0,milk:'whole'})),{mini:1})}${esc(d.n)}</button>`}).join('')+`<button id="plus"><span class="plus">+</span>Seasonal</button>`;
 }
 function draw(anim){
   tidy(S);save('last',S);
   const r=recipe(S),d=r.d;
   document.querySelectorAll('#pick [data-d]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.d===S.d));
   $('name').textContent=r.title;
-  opts($('sizes'),d.counter?[[0,'1 shot'],[1,'2 shots']]:SZ.map((n,i)=>[i,n]).filter(([i])=>d.r[S.t][i]),v=>v===S.z,'z');
-  $('temps').hidden=!d.r.iced;opts($('temps'),[['hot','Hot'],['iced','Iced']],v=>v===S.t,'t');
-  $('ratio').innerHTML=r.ks.length>1?r.ks.map(k=>`<div><b>${r.p[k]}</b><span>${low(k)}</span></div>`).join('<i>:</i>'):`<span class="one">${r.shots?plural(r.shots,'shot'):'Just coffee'}</span>`;
+  const names=d.counter?SD:SZ;
+  opts($('sizes'),names.map((n,i)=>[i,n]).filter(([i])=>d.r[S.t][i]),v=>v===S.z,'z');
+  $('temps').hidden=!(d.r.hot&&d.r.iced);opts($('temps'),[['hot','Hot'],['iced','Iced']],v=>v===S.t,'t');
+  $('ratio').innerHTML=r.ks.length>1?r.ks.map(k=>`<div><b>${r.p[k]}</b><span>${low(k)}</span></div>`).join('<i>:</i>'):`<span class="one">${r.shots?plural(r.shots,'shot'):esc(d.big||'')}</span>`;
   $('words').textContent=words(r)+(r.shots&&!d.counter?` Uses ${plural(r.shots,'shot')}.`:'');
   $('cup').innerHTML=cupOf(r,{anim});
+  $('type-sec').hidden=!d.types;
+  if(d.types)opts($('types'),d.types[S.t].map(x=>[x[0],x[1]]),v=>v===S.ty,'ty');
   $('milk-sec').hidden=!d.milk;
   opts($('milks'),Object.entries(MILKS).map(([k,v])=>[k,v[0]]),v=>v===S.milk,'milk');
   $('milk-note').textContent=MILKS[S.milk][1];
-  const ad=[];if(d.choc)ad.push(['choc','Chocolate syrup']);if(d.extra)ad.push(['xs',d.extra==='add'?'Add a shot':'Extra shot']);
+  const ad=[];if(canDecaf(d,S))ad.push(['dec','Decaf']);if(d.extra)ad.push(['xs','Extra shot']);if(d.fl)ad.push(['fl','Flavor shot']);
   $('add-sec').hidden=!ad.length;opts($('adds'),ad,v=>S[v],'add');
   $('steps').innerHTML=steps(r).map(([a,b],i)=>`<li><button data-step="${i}" aria-pressed="${done.has(i)}"><span class="n">${i+1}</span><span class="t"><strong>${esc(a)}</strong>${b?`<small>${esc(b)}</small>`:''}</span></button></li>`).join('');
-  $('tip').textContent=typeof d.tip==='object'?d.tip[S.t]:d.tip;
+  const tip=typeof d.tip==='object'?d.tip[S.t]:d.tip;
+  $('tip').textContent=tip||'';$('tip').hidden=!tip;
   $('own').hidden=!d.mine;
   $('edit').hidden=d.keys.length<2;
   if(d.keys.length>1){
-    const b=baseRatio(d,S),what=(d.counter?plural(S.z+1,'shot'):SZ[S.z].toLowerCase()+' '+S.t);
-    $('edit-body').innerHTML=`<p class="note">Changes the ${what} only${S.xs?', before the added shot':''}.</p>`+d.keys.map((k,i)=>`<div class="row"><span>${ING[k][0]}</span><span class="step"><button data-ed="${i}" data-by="-1" aria-label="Less ${low(k)}" ${b[i]<2?'disabled':''}>−</button><output>${b[i]}</output><button data-ed="${i}" data-by="1" aria-label="More ${low(k)}" ${b[i]>8?'disabled':''}>+</button></span></div>`).join('')+(fix[fixKey(S)]?'<button class="btn alt" id="ed-reset">Back to standard</button>':'');
+    const b=baseRatio(d,S),what=d.counter?SD[S.z].toLowerCase():SZ[S.z].toLowerCase()+' '+S.t;
+    $('edit-body').innerHTML=`<p class="note">Changes the ${what} only${S.xs?', before the extra shot':''}.</p>`+d.keys.map((k,i)=>`<div class="row"><span>${ING[k][0]}</span><span class="step"><button data-ed="${i}" data-by="-1" aria-label="Less ${low(k)}" ${b[i]<2?'disabled':''}>−</button><output>${b[i]}</output><button data-ed="${i}" data-by="1" aria-label="More ${low(k)}" ${b[i]>8?'disabled':''}>+</button></span></div>`).join('')+(fix[fixKey(S)]?'<button class="btn alt" id="ed-reset">Back to standard</button>':'');
   }
 }
 const set=o=>{Object.assign(S,o);done.clear();draw(true)};
 document.addEventListener('click',e=>{
   const b=e.target.closest('button');if(!b)return;const x=b.dataset;
-  if(x.d){set({d:x.d,choc:false,xs:false});b.scrollIntoView({block:'nearest',inline:'center',behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'auto':'smooth'})}
+  if(x.d){set({d:x.d,xs:false,fl:false,dec:false});b.scrollIntoView({block:'nearest',inline:'center',behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'auto':'smooth'})}
   else if(b.id==='plus')openForm();
   else if(x.z)set({z:+x.z});
   else if(x.t)set({t:x.t});
+  else if(x.ty)set({ty:x.ty});
   else if(x.milk){S.milk=x.milk;done.clear();draw()}
   else if(x.add)set({[x.add]:!S[x.add]});
   else if(x.step){const i=+x.step;done.has(i)?done.delete(i):done.add(i);b.setAttribute('aria-pressed',done.has(i))}
@@ -442,7 +500,7 @@ $('form').onsubmit=e=>{
   const v={n,base:$('f-base').value,note:$('f-note').value.trim()};let id=editing?.id;
   if(editing){if(editing.base!==v.base)for(const k in fix)if(k.startsWith(id+'|'))delete fix[k];Object.assign(editing,v)}
   else{id='s'+Date.now();own.push({id,...v})}
-  save('own',own);save('fix',fix);picker();set({d:id,choc:false,xs:false});
+  save('own',own);save('fix',fix);picker();set({d:id,xs:false,fl:false,dec:false});
   document.querySelector(`[data-d="${id}"]`)?.scrollIntoView({block:'nearest',inline:'center'});
 };
 $('own-edit').onclick=()=>openForm(own.find(o=>o.id===S.d));
@@ -456,53 +514,61 @@ $('own-del').onclick=()=>{
 /* ---------- practice ---------- */
 let Q=null,score=load('score',{seen:0,right:0,miss:{}});
 const mkey=s=>s.d+'|'+s.t;
+const pick=a=>a[Math.random()*a.length|0];
 function nextOrder(){
   const pool=[];
-  all().forEach(d=>Object.keys(d.r).forEach(t=>{const w=1+Math.min(4,score.miss[d.id+'|'+t]||0);for(let i=0;i<w;i++)pool.push([d,t])}));
-  let d,t,tries=0;do{[d,t]=pool[Math.random()*pool.length|0]}while(Q&&Q.s.d===d.id&&Q.s.t===t&&++tries<20);
-  const zs=(d.counter?[0,1]:[0,1,2]).filter(i=>d.r[t][i]),mk=Object.keys(MILKS);
-  const s={d:d.id,t,z:zs[Math.random()*zs.length|0],milk:d.milk?mk[Math.random()*mk.length|0]:'whole',choc:false,xs:!!d.extra&&Math.random()<.2};
+  all().filter(d=>!d.noPractice).forEach(d=>Object.keys(d.r).forEach(t=>{const w=1+Math.min(4,score.miss[d.id+'|'+t]||0);for(let i=0;i<w;i++)pool.push([d,t])}));
+  let d,t,tries=0;do{[d,t]=pick(pool)}while(Q&&Q.s.d===d.id&&Q.s.t===t&&++tries<20);
+  const zs=[0,1,2].filter(i=>d.r[t][i]);
+  const s=tidy({d:d.id,t,z:pick(zs),milk:d.milk?pick(Object.keys(MILKS)):'whole',xs:!!d.extra&&Math.random()<.15,fl:!!d.fl&&Math.random()<.1});
+  s.dec=canDecaf(d,s)&&Math.random()<.15;
   Q={s,r:recipe(s),b:[],shots:0,hist:[],out:null};prac();
 }
-const ratioText=(ls)=>{const m=['esp','chai','coffee','water','milk','foam'].map(k=>ls.find(l=>l.k===k&&l.p)).filter(Boolean);if(!m.length)return 'none';const g=m.map(l=>l.p).reduce(gcd);return m.length===1?low(m[0].k)+' only':m.map(l=>l.p/g).join(':')};
+const ratioText=ls=>{const m=['esp','chai','coffee','brew','tea','water','milk','foam'].map(k=>ls.find(l=>l.k===k&&l.p)).filter(Boolean);if(!m.length)return 'none';const g=m.map(l=>l.p).reduce(gcd);return m.length===1?low(m[0].k)+' only':m.map(l=>l.p/g).join(':')};
 function grade(){
   const {r,b}=Q,A=r.layers,has=(l,k)=>l.some(x=>x.k===k),out=[];
-  const miss=A.filter(l=>!has(b,l.k)).map(l=>ING[l.k][0].toLowerCase()),more=b.filter(l=>!has(A,l.k)).map(l=>ING[l.k][0].toLowerCase());
-  out.push([!miss.length&&!more.length,'Ingredients',miss.length||more.length?[miss.length&&'Missing '+list(miss),more.length&&'Not needed: '+list(more)].filter(Boolean).join('. ')+'.':cap(list(A.map(l=>ING[l.k][0].toLowerCase())))+'.']);
+  const miss=A.filter(l=>!has(b,l.k)).map(l=>low(l.k)),more=b.filter(l=>!has(A,l.k)).map(l=>low(l.k));
+  out.push([!miss.length&&!more.length,'Ingredients',miss.length||more.length?[miss.length&&'Missing '+list(miss),more.length&&'Not needed: '+list(more)].filter(Boolean).join('. ')+'.':cap(list(A.map(l=>l.k==='flav'?l.n.toLowerCase():low(l.k))))+'.']);
   out.push([Q.shots===r.shots,'Shots',Q.shots===r.shots?(r.shots?plural(r.shots,'shot'):'None')+'.':`You had ${Q.shots}. It takes ${r.shots||'none'}.`]);
   const ra=ratioText(A),rb=ratioText(b);
   if(r.ks.length>1)out.push([ra===rb&&!r.ks.some(k=>!has(b,k)),'Ratio',ra===rb?words(r):`You had ${rb}. It's ${ra}. ${words(r)}`]);
-  // order: ice position and the chai or water order don't change the drink
-  const loose=r.p.chai||r.p.water||r.p.coffee,seq=l=>l.filter(x=>x.k!=='ice').map(x=>x.k).join();
+  // the order of ice and of chai, coffee or water doesn't change the drink
+  const loose=r.p.chai||r.p.water||r.p.coffee||r.p.brew,seq=l=>l.filter(x=>x.k!=='ice').map(x=>x.k).join();
   if(!miss.length&&!more.length&&A.filter(l=>l.k!=='ice').length>1){
-    const foamLast=k=>!has(b,k)||b.filter(x=>x.k!=='ice').at(-1).k===k;
-    const ok=loose?foamLast('thin')&&foamLast('foam')&&(!r.choc||b.find(x=>x.k!=='ice').k==='choc'):seq(A)===seq(b);
-    out.push([ok,'Order',ok?'Good.':'Bottom to top: '+A.map(l=>ING[l.k][0].toLowerCase()).join(', ')+'.']);
+    const bl=b.filter(x=>x.k!=='ice'),foamLast=k=>!has(b,k)||bl.at(-1).k===k;
+    const syrFirst=bl.slice(0,r.syr.length).every(x=>x.k==='choc'||x.k==='flav');
+    const ok=loose?foamLast('thin')&&foamLast('foam')&&syrFirst:seq(A.map(x=>x.k==='flav'||x.k==='choc'?{k:'syr'}:x))===seq(b.map(x=>x.k==='flav'||x.k==='choc'?{k:'syr'}:x));
+    out.push([ok,'Order',ok?'Good.':'Bottom to top: '+A.map(l=>l.k==='flav'?l.n.toLowerCase():low(l.k)).join(', ')+'.']);
   }
   return out;
+}
+function ticket(r){
+  const {s,d}=r;
+  if(d.counter)return cap([r.iced&&'iced',SD[s.z].toLowerCase(),r.dec&&'decaf',d.n.toLowerCase()].filter(Boolean).join(' '));
+  return SZ[s.z]+' '+lowFirst(r.title);
 }
 function prac(){
   const {s,r,b,out}=Q,d=r.d;
   const worst=Object.entries(score.miss).filter(([k,v])=>v>0&&all().some(d=>k.startsWith(d.id+'|'))).sort((a,b)=>b[1]-a[1])[0];
   const wn=worst&&(([i,t])=>title(drink(i),{t}))(worst[0].split('|'));
-  const lines=[d.milk&&(s.milk==='half'?'Half and half':MILKS[s.milk][0]+' milk'),s.xs&&(d.extra==='add'?'Add a shot':'Extra shot')].filter(Boolean);
-  const plain=(s.t==='iced'?'iced ':'')+d.n.toLowerCase();
-  $('prac-top').innerHTML=`<div class="ticket"><h1>${esc(d.counter?`${d.n}, ${plural(s.z+1,'shot')}`:SZ[s.z]+' '+(d.mine?(s.t==='iced'?'iced ':'')+d.n:plain))}</h1>${lines.length?`<p>${lines.join(', ')}</p>`:''}</div>`
-   +(out?`<div class="pair"><div>${cup(b,{iced:r.iced,z:s.z,counter:d.counter,mini:1,min:1,short:d.id==='espresso'})}<b>${ratioText(b)}</b>Yours</div><div>${cupOf(r,{mini:1})}<b>${ratioText(r.layers)}</b>Answer</div></div>`
-     :`<div style="margin-top:14px">${cup(b,{iced:r.iced,z:s.z,counter:d.counter,build:1,min:4})}</div>`)
+  const lines=[d.milk&&(s.milk==='half'?'Half and half':MILKS[s.milk][0]+' milk'),r.xs&&'Extra shot',r.fl&&'Flavor shot'].filter(Boolean);
+  const mini=(ls,o)=>cup(ls,{iced:r.iced,z:s.z,counter:d.counter,short:d.short?.[s.t],...o});
+  $('prac-top').innerHTML=`<div class="ticket"><h1>${esc(ticket(r))}</h1>${lines.length?`<p>${lines.join(', ')}</p>`:''}</div>`
+   +(out?`<div class="pair"><div>${mini(b,{mini:1,min:1})}<b>${ratioText(b)}</b>Yours</div><div>${cupOf(r,{mini:1})}<b>${ratioText(r.layers)}</b>Answer</div></div>`
+     :`<div style="margin-top:14px">${mini(b,{build:1,min:4})}</div>`)
    +`<div class="score"><span>${score.seen?`${score.right} of ${score.seen} right`:'Build the drink from memory'}</span>${wn?`<span>Most missed: ${esc(wn)}</span>`:''}</div>`;
   $('prac').innerHTML=out?`<section><h2>${out.every(o=>o[0])?'All correct':'Not quite'}</h2><div class="res">${out.map(([ok,t,m])=>`<div><svg class="${ok?'':'no'}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" role="img" aria-label="${ok?'Right':'Wrong'}"><path d="${ok?'M4 13l5 5L20 6':'M5 5l14 14M19 5L5 19'}"/></svg><span><strong>${t}</strong>${esc(m)}</span></div>`).join('')}</div></section>
     <div class="btns"><button class="btn" id="q-next">Next order</button><button class="btn alt" id="q-see">See the steps</button></div>
     ${score.seen>1?'<button class="note" id="q-zero" style="min-height:44px;text-decoration:underline">Reset my score</button>':''}`
    :`<section><h2>Pour it in order</h2><p class="note">Bottom layer first. Tap once for each part: milk three times is 3 parts.</p>
-    <div class="chips">${Object.keys(ING).map(k=>`<button class="chip" data-put="${k}">${ING[k][0]}</button>`).join('')}</div></section>
+    <div class="chips">${Object.keys(ING).filter(k=>k!=='tea').map(k=>`<button class="chip" data-put="${k}">${ING[k][0]}</button>`).join('')}</div></section>
     <div class="row"><span>Shots to pull</span><span class="step"><button data-sh="-1" aria-label="Fewer shots">−</button><output>${Q.shots}</output><button data-sh="1" aria-label="More shots">+</button></span></div>
     <div class="btns"><button class="btn alt" id="q-undo" ${Q.hist.length?'':'disabled'}>Undo</button><button class="btn" id="q-check">${b.length?'Check':'Show answer'}</button></div>`;
 }
 $('prac').addEventListener('click',e=>{
   const x=e.target.closest('button');if(!x)return;const k=x.dataset.put;
   if(k){
-    const one=k==='ice'||k==='choc'||k==='thin',l=Q.b.find(q=>q.k===k);
+    const one=k==='ice'||k==='thin'||FLAT[k],l=Q.b.find(q=>q.k===k);
     if(l&&(one||l.p>8))return;
     Q.hist.push(JSON.stringify(Q.b));l?l.p++:Q.b.push({k,p:one?0:1});prac();document.querySelector(`[data-put="${k}"]`).focus({preventScroll:true});
   }else if(x.dataset.sh){Q.shots=Math.min(5,Math.max(0,Q.shots+ +x.dataset.sh));prac();document.querySelector(`[data-sh="${x.dataset.sh}"]`).focus({preventScroll:true})}

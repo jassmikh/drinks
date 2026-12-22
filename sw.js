@@ -1,6 +1,6 @@
 // Always try the network first, so updates show up right away.
 // The saved copy is only used when there's no signal.
-const C = 'drinks-v1';
+const C = 'drinks-v2';
 self.addEventListener('install', e => { self.skipWaiting(); e.waitUntil(caches.open(C).then(c => c.addAll(['./', 'icon.png', 'manifest.webmanifest']))); });
 self.addEventListener('activate', e => e.waitUntil(self.clients.claim()));
 self.addEventListener('fetch', e => {
